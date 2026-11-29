@@ -353,13 +353,14 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				.x((p) => p.x)
 				.y((p) => p.y)
 				.curve(d3.curveCatmullRom);
+			const mutedColor = cssVar('--text-muted', '#94a3b8');
 			const linkElements = linkLayer
 				.selectAll<SVGPathElement, (typeof edges)[number]>('path')
 				.data(edges)
 				.enter()
 				.append('path')
 				// --border is too faint once depth-faded; use the muted text tone.
-				.attr('stroke', cssVar('--text-muted', '#94a3b8'))
+				.attr('stroke', mutedColor)
 				.attr('stroke-width', (d) => (d.type === 'explicit-link' ? 2 : 1))
 				.attr('stroke-dasharray', (d) => (d.type === 'tag' ? '3,3' : 'none'));
 
@@ -405,6 +406,10 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				globe.attr('cx', cx).attr('cy', cy).attr('r', r * (PERSPECTIVE / Math.sqrt(PERSPECTIVE ** 2 - 1)));
 				const projected = pos.map(project);
 				const neighborIds = hoveredId ? adjacency.get(hoveredId) : undefined;
+				const hoveredIndex = hoveredId ? index.get(hoveredId) : undefined;
+				const highlightColor = hoveredIndex !== undefined ? getNodeColor(nodes[hoveredIndex]) : mutedColor;
+				const touches = (a: number, b: number) =>
+					hoveredIndex !== undefined && (a === hoveredIndex || b === hoveredIndex);
 
 				nodeElements
 					.attr('transform', (_, i) => {
@@ -434,8 +439,12 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					.attr('stroke-opacity', ({ a, b }) => {
 						const depth = depthOpacity((projected[a].z + projected[b].z) / 2) * 0.4;
 						if (!hoveredId) return depth;
-						return nodes[a].id === hoveredId || nodes[b].id === hoveredId ? 0.95 : 0.04;
-					});
+						return touches(a, b) ? 1 : 0.03;
+					})
+					.attr('stroke', ({ a, b }) => (touches(a, b) ? highlightColor : mutedColor))
+					.attr('stroke-width', (d) => (d.type === 'explicit-link' ? 2 : 1) + (touches(d.a, d.b) ? 1.5 : 0))
+					.attr('stroke-dasharray', (d) => (d.type === 'tag' && !touches(d.a, d.b) ? '3,3' : 'none'));
+				if (hoveredId) linkElements.filter((d) => touches(d.a, d.b)).raise();
 			};
 
 			// Drag = rotate, wheel / pinch = zoom. d3.zoom gives us unified
@@ -501,7 +510,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					changed = true;
 				}
 				if (!reduceMotion && !interacting && !hoveredId) {
-					view.yaw += dt * 0.00012;
+					view.yaw += dt * 0.00004;
 					changed = true;
 				}
 				if (changed) draw();
@@ -544,7 +553,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					.id((d) => d.id)
 					.distance((d) => {
 						if (isSubGraph) return 45;
-						return d.type === 'category' ? 55 : d.type === 'tag' ? 45 : 80;
+						return d.type === 'category' ? 90 : d.type === 'tag' ? 70 : 130;
 					})
 					// Category links are firm springs so each category's articles
 					// gather into a cluster. Other links use d3's degree-based
@@ -569,15 +578,15 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					.forceManyBody<NodeDatum>()
 					.strength((d) => {
 						if (isSubGraph) return -120;
-						return d.type === 'category' ? -300 : d.type === 'tag' ? -50 : -200;
+						return d.type === 'category' ? -550 : d.type === 'tag' ? -110 : -380;
 					})
-					.distanceMax(isSubGraph ? 400 : 500)
+					.distanceMax(isSubGraph ? 400 : 900)
 			)
 			.force('center', d3.forceCenter(width / 2, height / 2))
 			// Light gravity keeps the clusters on screen without crushing them.
-			.force('x', d3.forceX(width / 2).strength(0.02))
-			.force('y', d3.forceY(height / 2).strength(0.02))
-			.force('collision', d3.forceCollide<NodeDatum>().radius((d) => d.val + 8));
+			.force('x', d3.forceX(width / 2).strength(isSubGraph ? 0.02 : 0.012))
+			.force('y', d3.forceY(height / 2).strength(isSubGraph ? 0.02 : 0.012))
+			.force('collision', d3.forceCollide<NodeDatum>().radius((d) => d.val + (isSubGraph ? 8 : 18)));
 
 		// Most categories hold only one or two articles, so the visible groups
 		// are collections: pull each collection's articles toward their shared
@@ -597,8 +606,8 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					if (node.type !== 'article' || !node.collection) continue;
 					const c = centroids.get(node.collection)!;
 					if (c.k < 2) continue;
-					node.vx = (node.vx ?? 0) + (c.x / c.k - (node.x ?? 0)) * 0.4 * alpha;
-					node.vy = (node.vy ?? 0) + (c.y / c.k - (node.y ?? 0)) * 0.4 * alpha;
+					node.vx = (node.vx ?? 0) + (c.x / c.k - (node.x ?? 0)) * 0.25 * alpha;
+					node.vy = (node.vy ?? 0) + (c.y / c.k - (node.y ?? 0)) * 0.25 * alpha;
 				}
 			};
 			simulation.force('cluster', clusterForce as d3.Force<NodeDatum, undefined>);
@@ -615,7 +624,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			.attr('stroke-opacity', 0.5)
 			.attr('stroke-width', (d: GraphLinkJSON) => (d.type === 'explicit-link' ? 2 : 1))
 			.attr('stroke-dasharray', (d: GraphLinkJSON) => (d.type === 'tag' ? '3,3' : 'none'))
-			.style('transition', 'stroke-opacity 150ms ease');
+			.style('transition', 'stroke-opacity 150ms ease, stroke 150ms ease, stroke-width 150ms ease');
 
 		// Nodes render
 		let dragMoved = false;
@@ -709,12 +718,21 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				if (d.id === hoveredId || d.id === focus || neighborIds?.has(d.id)) return 1;
 				return 0.12;
 			});
-			linkElements.attr('stroke-opacity', (d) => {
-				if (!hoveredId) return 0.5;
-				const sId = endId((d as unknown as { source: unknown }).source);
-				const tId = endId((d as unknown as { target: unknown }).target);
-				return sId === hoveredId || tId === hoveredId ? 0.95 : 0.05;
-			});
+			// Connected edges take the hovered node's colour, thicken and solidify
+			// (tag dashes included) and are raised above the faded edges.
+			const hovered = hoveredId ? nodes.find((n) => n.id === hoveredId) : undefined;
+			const highlightColor = hovered ? getNodeColor(hovered) : borderColor;
+			const touches = (d: unknown) => {
+				const l = d as { source: unknown; target: unknown };
+				return !!hoveredId && (endId(l.source) === hoveredId || endId(l.target) === hoveredId);
+			};
+			const baseWidth = (d: GraphLinkJSON) => (d.type === 'explicit-link' ? 2 : 1);
+			linkElements
+				.attr('stroke', (d) => (touches(d) ? highlightColor : borderColor))
+				.attr('stroke-opacity', (d) => (!hoveredId ? 0.5 : touches(d) ? 1 : 0.04))
+				.attr('stroke-width', (d) => (touches(d) ? baseWidth(d) + 1.5 : baseWidth(d)))
+				.attr('stroke-dasharray', (d) => (d.type === 'tag' && !touches(d) ? '3,3' : 'none'));
+			if (hoveredId) linkElements.filter(touches).raise();
 			if (isSubGraph) {
 				labels.attr('opacity', (d) =>
 					hoveredId && (d.id === hoveredId || neighborIds?.has(d.id)) ? 1 : 0
