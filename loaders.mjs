@@ -8,6 +8,9 @@ import { DEFAULT_COLLECTIONS } from './src/integration/defaults.mjs';
 import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
 import { firstMarkdownImage } from './src/lib/first-markdown-image.mjs';
 
+// Change this when loader-derived entry data changes so Astro reparses cached entries.
+const CONTENT_DIGEST_VERSION = 'auto-main-image-source-v1';
+
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
 export function hakushiSchema({ extend = {}, image } = {}) {
 	return z.object({
@@ -47,6 +50,7 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 			registerCollectionDir(fileURLToPath(context.config.root), context.collection, baseDir);
 			return loader.load({
 				...context,
+				generateDigest: (contents) => context.generateDigest(`${CONTENT_DIGEST_VERSION}\0${contents}`),
 				parseData: (props) => {
 					const data = { ...props.data };
 					data.draft = resolveDraft(data, autoPublish);
