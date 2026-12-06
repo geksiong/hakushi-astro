@@ -18,6 +18,7 @@ import remarkIndexTerms from './src/plugins/remark-index-terms.mjs';
 import remarkFretboards from './src/plugins/remark-fretboards.mjs';
 import remarkRhythmGrids from './src/plugins/remark-rhythm-grids.mjs';
 import remarkMdLinks from './src/plugins/remark-md-links.mjs';
+import { onCollectionDir } from './src/lib/collection-dirs.mjs';
 import { resolveTheme } from './src/lib/theme-catalog.mjs';
 import { DEFAULT_CONFIG, DEFAULT_COLLECTIONS, DEFAULT_ABOUT, DEFAULT_SIDEBAR_LINKS, DEFAULT_HEADER_LINKS, DEFAULT_FOOTER, DEFAULT_NOT_FOUND } from './src/integration/defaults.mjs';
 import { DEFAULT_FAVICON_HREF } from './src/integration/favicon.mjs';
@@ -342,6 +343,20 @@ function collectionDirs(options, root) {
 	return (options.collections ?? DEFAULT_COLLECTIONS).map(({ id, base }) => ({ id, dir: fileURLToPath(new URL(base ?? `./src/content/${id}`, root)) }));
 }
 
+function allowLoaderContent(root) {
+	return {
+		name: 'hakushi:allow-loader-content',
+		apply: 'serve',
+		configureServer(server) {
+			const stop = onCollectionDir(fileURLToPath(root), (dir) => {
+				const allow = server.config.server.fs.allow;
+				if (!allow.includes(dir)) allow.push(dir);
+			});
+			server.httpServer?.once('close', stop);
+		},
+	};
+}
+
 function coreIntegration(options = {}) {
 	const config = normalizeOptions(options);
 	const routes = { home: true, articles: true, collections: true, aliases: true, graph: true, tags: true, terms: true, categories: true, about: true, notFound: true, ...options.routes };
@@ -382,7 +397,7 @@ function coreIntegration(options = {}) {
 						},
 					},
 					vite: {
-						plugins: [virtualModules(options, config, astroConfig.root), tailwindcss()],
+						plugins: [virtualModules(options, config, astroConfig.root), allowLoaderContent(astroConfig.root), tailwindcss()],
 						optimizeDeps: { include: clientDependencies(astroConfig.root) },
 					},
 				});
