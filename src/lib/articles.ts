@@ -42,14 +42,14 @@ export interface ArticleMeta {
 	readingTime: ReadingTime;
 }
 
-function toMeta(entry: ArticleEntry): ArticleMeta {
+async function toMeta(entry: ArticleEntry): Promise<ArticleMeta> {
 	return {
 		slug: entry.id,
 		url: `/${entry.collection}/${entry.id}`,
 		collection: entry.collection,
 		title: resolveEntryTitle(entry),
 		category: entry.data.category,
-		mainImage: mainImageSrc(entry.data.mainImage),
+		mainImage: await mainImageSrc(entry.data.mainImage),
 		tags: entry.data.tags ?? [],
 		date: entry.data.date ? entry.data.date.toISOString().slice(0, 10) : undefined,
 		author: entry.data.author,
@@ -69,7 +69,7 @@ export function getArticleIndex(): Promise<ArticleMeta[]> {
 		const groups = await Promise.all(
 			COLLECTION_IDS.map(async (id) => {
 				const entries = await (getCollection as any)(id, ({ data }: any) => !data.draft);
-				return entries.map(toMeta);
+				return Promise.all(entries.map(toMeta));
 			})
 		);
 		return groups.flat();

@@ -7,6 +7,7 @@ import remarkIndexTerms from '../src/plugins/remark-index-terms.mjs';
 import remarkFretboards from '../src/plugins/remark-fretboards.mjs';
 import remarkRhythmGrids, { parseRhythmGrid, rhythmGridToAbc } from '../src/plugins/remark-rhythm-grids.mjs';
 import remarkMdLinks from '../src/plugins/remark-md-links.mjs';
+import { registerCollectionDir } from '../src/lib/collection-dirs.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -181,6 +182,20 @@ test('links to Markdown files become article URLs', async () => {
 	assert.match(code, /href="https:\/\/x.test\/a.md"/);
 	assert.match(code, /href="notes.txt"/);
 	assert.match(code, /href="\/blog\/post#top"/);
+});
+
+test('Markdown links use an external loader folder without repeating base in integration options', async () => {
+	const root = mkdtempSync(join(tmpdir(), 'hakushi-external-links-'));
+	const journal = join(root, 'external', 'journal');
+	mkdirSync(journal, { recursive: true });
+	writeFileSync(join(journal, 'next.md'), '# Next');
+	registerCollectionDir(root, 'posts', journal);
+	const links = await createMarkdownProcessor({
+		remarkPlugins: [[remarkMdLinks, { root, collections: [{ id: 'posts', dir: join(root, 'site', 'src', 'content', 'posts') }] }]],
+		syntaxHighlight: false,
+	});
+	const { code } = await links.render('[Next](next.md)', { fileURL: new URL(`file://${join(journal, 'first.md')}`) });
+	assert.match(code, /href="\/posts\/next"/);
 });
 
 test('hint and solution blocks become collapsed reveals, also inside list items', async () => {

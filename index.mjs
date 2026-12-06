@@ -366,7 +366,7 @@ function coreIntegration(options = {}) {
 				updateConfig({
 					markdown: {
 						processor: unified({
-							remarkPlugins: [remarkFirstH1Title, remarkWikilinks, [remarkMdLinks, { collections: collectionDirs(options, astroConfig.root) }], remarkIndexTerms, remarkLibromorphInline, remarkChords, remarkFretboards, remarkRhythmGrids, remarkCharts, [remarkAbc, { swing: config.abc.swing }], remarkMath, remarkMermaid],
+							remarkPlugins: [remarkFirstH1Title, remarkWikilinks, [remarkMdLinks, { collections: collectionDirs(options, astroConfig.root), root: fileURLToPath(astroConfig.root) }], remarkIndexTerms, remarkLibromorphInline, remarkChords, remarkFretboards, remarkRhythmGrids, remarkCharts, [remarkAbc, { swing: config.abc.swing }], remarkMath, remarkMermaid],
 							rehypePlugins: [rehypeMathjax, rehypeEnhancer],
 						}),
 						shikiConfig: {

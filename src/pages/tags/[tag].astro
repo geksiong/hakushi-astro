@@ -46,7 +46,7 @@ export async function getStaticPaths() {
 					date: doc.data.date?.toISOString().slice(0, 10) ?? '',
 					url: `/${id}/${doc.id}`,
 					collection: id,
-					mainImage: mainImageSrc(doc.data.mainImage),
+					mainImage: await mainImageSrc(doc.data.mainImage),
 				});
 			}
 		}

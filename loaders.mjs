@@ -4,6 +4,7 @@ import { glob } from 'astro/loaders';
 import { basename, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_COLLECTIONS } from './src/integration/defaults.mjs';
+import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
 
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
 export function hakushiSchema({ extend = {}, image } = {}) {
@@ -38,6 +39,7 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 		...loader,
 		load: (context) => {
 			const baseDir = fileURLToPath(new URL(base, context.config.root));
+			registerCollectionDir(fileURLToPath(context.config.root), context.collection, baseDir);
 			return loader.load({
 				...context,
 				parseData: (props) => {

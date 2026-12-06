@@ -2,6 +2,7 @@ import { visit } from 'unist-util-visit';
 import { slug as githubSlug } from 'github-slugger';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { loadedCollectionDirs } from '../lib/collection-dirs.mjs';
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const MD_LINK = /^([^?#]+\.md)(#.*)?$/i;
@@ -30,16 +31,20 @@ function entryId(dir, path) {
  * another Markdown tool keep working links on the site. Links into a folder
  * that is not a collection are left as written, with a build warning.
  *
- * @param {{ collections?: { id: string, dir: string }[] }} options
- *   `dir` is the collection's absolute content folder.
+ * @param {{ collections?: { id: string, dir: string }[], root?: string }} options
+ *   `dir` is a fallback content folder for renderers outside Hakushi's loader.
  */
-export default function remarkMdLinks({ collections = [] } = {}) {
-	// Longest folder first, so a collection nested inside another wins.
-	const dirs = [...collections].sort((a, b) => b.dir.length - a.dir.length);
-	const collectionFor = (path) => dirs.find(({ dir }) => {
-		const rel = relative(dir, path);
-		return rel && !rel.startsWith('..') && !isAbsolute(rel);
-	});
+export default function remarkMdLinks({ collections = [], root } = {}) {
+	const collectionFor = (path) => {
+		const loaded = root ? loadedCollectionDirs(root) : new Map();
+		// The loader's actual base wins over integration defaults. Longest folder wins for nested collections.
+		const dirs = collections.map(({ id, dir }) => ({ id, dir: loaded.get(id) ?? dir }))
+			.sort((a, b) => b.dir.length - a.dir.length);
+		return dirs.find(({ dir }) => {
+			const rel = relative(dir, path);
+			return rel && !rel.startsWith('..') && !isAbsolute(rel);
+		});
+	};
 
 	return (tree, file) => {
 		if (!file?.path) return;

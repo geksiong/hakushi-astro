@@ -32,6 +32,7 @@ export default defineConfig({
 		collections: [
 			{ id: 'handbook', name: 'Guides', iconName: 'BookOpen', type: 'folder' },
 			{ id: 'portfolio', name: 'Portfolio', iconName: 'Layers', type: 'folder' },
+			{ id: 'journal', name: 'Journal', iconName: 'Calendar', type: 'dated' },
 		],
 	})],
 });

@@ -179,7 +179,7 @@ export const collections = createHakushiCollections({
 });
 ```
 
-You can pass the same array to the integration's `collections` option; it leaves `base`, `pattern` and `folderCategories` out of the browser bundle. The integration reads `base` only to turn links to `.md` files into article URLs, so if you change the top-level `base` of `createHakushiCollections`, give the integration's collections their own `base` too.
+The integration's `collections` option only needs the IDs and display settings. Markdown links use the folders registered by `createHakushiCollections`, including folders outside the project. You do not need to repeat `base` in `hakushi()`.
 
 Navigation supports `BookOpen`, `Calendar`, `Microscope`, `FileText`, and `Share2` icons. In the sidebar, a `folder` collection (the default) groups its articles into one sub-folder per category, A–Z, followed by uncategorized articles. A `dated` collection groups them by year, newest first, and shows each article's date (`YYYY-MM-DD`) before its title. Within a group, articles are listed newest first.
 
