@@ -1,5 +1,5 @@
 ---
-title: Automatic remote cover
+title: Automatic remote image
 mainImage: auto
 ---
 

@@ -18,7 +18,7 @@ interface Props {
 
 const { entry, Content, headings, readingTime, backlinks } = Astro.props;
 const data = entry.data;
-const mainImage = await mainImageSrc(data.mainImage);
+const mainImage = data.__hakushiAutoMainImage ? undefined : await mainImageSrc(data.mainImage);
 const displayTitle = resolveEntryTitle(entry);
 const colConfig = getCollectionConfig(entry.collection);
 const colName = colConfig?.name ?? entry.collection;

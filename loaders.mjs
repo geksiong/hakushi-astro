@@ -16,6 +16,7 @@ export function hakushiSchema({ extend = {}, image } = {}) {
 		mainImage: (image ? z.string().transform((value) =>
 			/^(?:\/|[a-z][a-z\d+.-]*:)/i.test(value) ? value : image().parseAsync(value)
 		) : z.string()).optional(),
+		__hakushiAutoMainImage: z.boolean().default(false),
 		tags: z.array(z.string()).default([]),
 		date: z.coerce.date().optional(),
 		author: z.string().optional(),
@@ -49,7 +50,8 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 				parseData: (props) => {
 					const data = { ...props.data };
 					data.draft = resolveDraft(data, autoPublish);
-					if (data.mainImage === 'auto') {
+					data.__hakushiAutoMainImage = data.mainImage === 'auto';
+					if (data.__hakushiAutoMainImage) {
 						data.mainImage = props.filePath ? firstMarkdownImage(readFileSync(props.filePath, 'utf8')) : undefined;
 					}
 					if (props.filePath) {

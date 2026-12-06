@@ -1,5 +1,5 @@
 ---
-title: Automatic public cover
+title: Automatic public image
 mainImage: auto
 ---
 
