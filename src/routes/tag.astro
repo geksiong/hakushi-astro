@@ -6,6 +6,7 @@ import { BaseLayout, Header, ReaderShell } from 'virtual:hakushi/components';
 import ArticleListing from '../components/ArticleListing';
 import { resolveEntryTitle } from '../lib/title';
 import { taxonomySlug } from '../lib/graph-data';
+import { mainImageSrc } from '../lib/main-image';
 
 export async function getStaticPaths() {
 	const config = (await import('virtual:hakushi/config')).default;
@@ -15,7 +16,7 @@ export async function getStaticPaths() {
 		for (const doc of entries) for (const tag of doc.data.tags ?? []) {
 			const slug = taxonomySlug(tag);
 			if (!byTag.has(slug)) byTag.set(slug, { name: tag, articles: [] });
-			byTag.get(slug)!.articles.push({ title: resolveEntryTitle(doc), summary: doc.data.summary ?? '', date: doc.data.date?.toISOString().slice(0, 10) ?? '', url: `/${id}/${doc.id}`, collection: id, mainImage: doc.data.mainImage });
+			byTag.get(slug)!.articles.push({ title: resolveEntryTitle(doc), summary: doc.data.summary ?? '', date: doc.data.date?.toISOString().slice(0, 10) ?? '', url: `/${id}/${doc.id}`, collection: id, mainImage: mainImageSrc(doc.data.mainImage) });
 		}
 	}
 	return [...byTag].map(([tag, props]) => ({ params: { tag }, props }));

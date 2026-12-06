@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_COLLECTIONS } from './src/integration/defaults.mjs';
 
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
-export function hakushiSchema({ extend = {} } = {}) {
+export function hakushiSchema({ extend = {}, image } = {}) {
 	return z.object({
 		title: z.string().optional(),
 		category: z.string().optional(),
-		mainImage: z.string().optional(),
+		mainImage: (image ? z.union([image(), z.string().regex(/^(?:\/|[a-z][a-z\d+.-]*:)/i)]) : z.string()).optional(),
 		tags: z.array(z.string()).default([]),
 		date: z.coerce.date().optional(),
 		author: z.string().optional(),
@@ -91,7 +91,7 @@ function filenameDate(filePath) {
  * `published` are published; a collection may set its own. Individual definitions
  * can be replaced by spreading this result in `src/content.config.ts`.
  */
-export function createHakushiCollections({ base = './src/content', schema = hakushiSchema(), collections = DEFAULT_COLLECTIONS, folderCategories = true, autoPublish = true } = {}) {
+export function createHakushiCollections({ base = './src/content', schema = ({ image }) => hakushiSchema({ image }), collections = DEFAULT_COLLECTIONS, folderCategories = true, autoPublish = true } = {}) {
 	return Object.fromEntries(collections.map(({ id, type, base: folder, pattern, folderCategories: own, filenameDates, autoPublish: ownAutoPublish }) => [
 		id,
 		defineCollection({

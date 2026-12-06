@@ -8,6 +8,7 @@ import { COLLECTIONS } from '../../lib/collections';
 import ArticleListing from '../../components/ArticleListing';
 import { resolveEntryTitle } from '../../lib/title';
 import { taxonomySlug } from '../../lib/graph-data';
+import { mainImageSrc } from '../../lib/main-image';
 
 interface ArticleCard {
 	title: string;
@@ -45,7 +46,7 @@ export async function getStaticPaths() {
 					date: doc.data.date?.toISOString().slice(0, 10) ?? '',
 					url: `/${id}/${doc.id}`,
 					collection: id,
-					mainImage: doc.data.mainImage,
+					mainImage: mainImageSrc(doc.data.mainImage),
 				});
 			}
 		}

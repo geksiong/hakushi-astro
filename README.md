@@ -51,7 +51,7 @@ Run `npm run dev`. Hakushi creates `/`, `/about`, collection routes such as `/do
 
 No field is required. The built-in schema accepts `title`, `summary`, `category`, `mainImage`, `tags`, `date`, `author`, `draft`, and `published`. Draft entries are excluded. `draft: true` and `published: false` mean the same thing; if both are set, `draft` wins. An entry that sets neither is published unless its collection sets `autoPublish: false` (see below).
 
-Every collection, category, and tag listing lets readers switch between grid and list layouts. The choice is saved for each listing. The default `portfolio` collection contains sample projects, artwork, and visual studies; it needs no special collection type. Add an optional `mainImage` to each article to show it in listings and above the article body. Use a path from `public/` (for example `/images/studio.jpg`) or an absolute image URL. Articles without an image display as text cards.
+Every collection, category, and tag listing lets readers switch between grid and list layouts. The choice is saved for each listing. The default `portfolio` collection contains sample projects, artwork, and visual studies; it needs no special collection type. Add an optional `mainImage` to each article to show it in listings and above the article body. Use a path relative to the Markdown file (for example `./studio.jpg`), a path from `public/` (for example `/images/studio.jpg`), or an absolute image URL. Articles without an image display as text cards.
 
 For a custom portfolio collection, give the integration and loader the same ID:
 
@@ -84,7 +84,8 @@ import { createHakushiCollections, hakushiSchema } from 'hakushi/loaders';
 import { z } from 'astro/zod';
 
 export const collections = createHakushiCollections({
-  schema: hakushiSchema({
+  schema: ({ image }) => hakushiSchema({
+    image,
     extend: { product: z.string().optional() },
   }),
 });

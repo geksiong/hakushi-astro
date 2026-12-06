@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import { COLLECTIONS } from './collections';
 import { resolveEntryTitle } from './title';
+import { mainImageSrc } from './main-image';
 
 /** Every collection id, as a literal union for Astro's typed helpers. */
 export type ArticleCollectionId = string;
@@ -48,7 +49,7 @@ function toMeta(entry: ArticleEntry): ArticleMeta {
 		collection: entry.collection,
 		title: resolveEntryTitle(entry),
 		category: entry.data.category,
-		mainImage: entry.data.mainImage,
+		mainImage: mainImageSrc(entry.data.mainImage),
 		tags: entry.data.tags ?? [],
 		date: entry.data.date ? entry.data.date.toISOString().slice(0, 10) : undefined,
 		author: entry.data.author,

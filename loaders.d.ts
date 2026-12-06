@@ -1,4 +1,4 @@
-export function hakushiSchema(options?: { extend?: Record<string, unknown> }): any;
+export function hakushiSchema(options?: { extend?: Record<string, unknown>; image?: () => any }): any;
 export function hakushiLoader(options: {
 	base: string | URL;
 	pattern?: string | string[];
