@@ -3,15 +3,19 @@ import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 import { basename, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_COLLECTIONS } from './src/integration/defaults.mjs';
 import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
+import { firstMarkdownImage } from './src/lib/first-markdown-image.mjs';
 
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
 export function hakushiSchema({ extend = {}, image } = {}) {
 	return z.object({
 		title: z.string().optional(),
 		category: z.string().optional(),
-		mainImage: (image ? z.union([image(), z.string().regex(/^(?:\/|[a-z][a-z\d+.-]*:)/i)]) : z.string()).optional(),
+		mainImage: (image ? z.string().transform((value) =>
+			/^(?:\/|[a-z][a-z\d+.-]*:)/i.test(value) ? value : image().parseAsync(value)
+		) : z.string()).optional(),
 		tags: z.array(z.string()).default([]),
 		date: z.coerce.date().optional(),
 		author: z.string().optional(),
@@ -45,11 +49,14 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 				parseData: (props) => {
 					const data = { ...props.data };
 					data.draft = resolveDraft(data, autoPublish);
+					if (data.mainImage === 'auto') {
+						data.mainImage = props.filePath ? firstMarkdownImage(readFileSync(props.filePath, 'utf8')) : undefined;
+					}
 					if (props.filePath) {
 						if (folderCategories && data.category == null) data.category = folderCategory(baseDir, props.filePath);
 						if (filenameDates && data.date == null) data.date = filenameDate(props.filePath);
 					}
-					for (const key of ['category', 'date']) if (data[key] === undefined) delete data[key];
+					for (const key of ['category', 'date', 'mainImage']) if (data[key] === undefined) delete data[key];
 					return context.parseData({ ...props, data });
 				},
 			});
