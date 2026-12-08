@@ -49,7 +49,7 @@ Run `npm run dev`. Hakushi creates `/`, `/about`, collection routes such as `/do
 
 ## Frontmatter and schema
 
-No field is required. The built-in schema accepts `title`, `summary`, `category`, `mainImage`, `tags`, `date`, `author`, `draft`, and `published`. Draft entries are excluded. `draft: true` and `published: false` mean the same thing; if both are set, `draft` wins. An entry that sets neither is published unless its collection sets `autoPublish: false` (see below).
+No field is required. The built-in schema accepts `title`, `summary`, `category`, `mainImage`, `tags`, `date`, `updated`, `author`, `draft`, and `published`. Draft entries are excluded. `draft: true` and `published: false` mean the same thing; if both are set, `draft` wins. An entry that sets neither is published unless its collection sets `autoPublish: false` (see below).
 
 Every collection, category, and tag listing lets readers switch between grid and list layouts. The choice is saved for each listing. The default `portfolio` collection contains sample projects, artwork, and visual studies; it needs no special collection type. Add an optional `mainImage` to each article to show it in listings and above the article body. Use a path relative to the Markdown file (for example `./studio.jpg`), a path from `public/` (for example `/images/studio.jpg`), or an absolute image URL. Set `mainImage: auto` to use the first Markdown image in listings without repeating it above the article body; reference-style images work and images in code blocks are ignored. Articles without an image display as text cards.
 
@@ -95,6 +95,23 @@ The package also exports `hakushiLoader({ base, pattern })` for defining an indi
 
 When frontmatter has no `title`, the article's first level-1 heading (`# Title`) is used instead — in the article header, sidebar and collection listings, search, backlinks, and the knowledge graph. That heading is then removed from the rendered article body (including the table of contents) so it isn't shown twice. Articles with a frontmatter `title` render their body unchanged. Without either, the entry id is shown.
 
+### New, Updated and Old badges
+
+Articles get a badge in listings and in their header, based on two frontmatter dates:
+
+```yaml
+date: 2026-03-02     # published
+updated: 2026-12-05  # last significant change
+```
+
+| Badge | Shown |
+| --- | --- |
+| New | up to 7 days after `date` |
+| Updated | up to 7 days after `updated`, unless the article is still New |
+| Old | when more than a year has passed since `date` or `updated`, whichever is later |
+
+Articles without either date have no badge. The article header also shows the `updated` date when it is later than `date`. Listings are still sorted by `date`. Badges are worked out in the reader's browser, so they stay correct without rebuilding the site. Turn them off with `badges: false`.
+
 ## Standalone pages
 
 For a page that doesn't belong to a collection, such as a contact or privacy page, add a Markdown file to `src/content/pages`. Its path below that folder is its URL: `contact.md` is served at `/contact` and `team/alice.md` at `/team/alice`.
@@ -118,7 +135,7 @@ sidebarLinks: [
 ```
 
 - All [Markdown features](#markdown-features) work. Link to a page with `[[contact]]` or a relative `.md` link.
-- `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, and `author` are accepted but not shown.
+- `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, `updated`, and `author` are accepted but not shown.
 - Pages are included in search; set `search: false` in a page's frontmatter to leave it out. They don't appear in collection listings, tags, the term index, backlinks, or the knowledge graph.
 - `about.md` replaces the built-in About page, including its collection overview.
 - A page wins over an article's short alias: with `pages/contact.md`, `/contact` and `[[contact]]` open the page, and an article `docs/contact.md` stays at `/docs/contact`.
@@ -151,6 +168,7 @@ hakushi({
   },
   articlesPerPage: 12,    // articles per page when browsing a collection (default 12)
   readAloud: true,        // Listen control that reads articles aloud (default true)
+  badges: true,           // New, Updated and Old badges on articles (default true)
   googleAnalytics: 'G-XXXXXXXXXX', // optional Google Analytics 4 measurement ID
   footer: {               // optional site footer (see "Footer" below)
     left: '© {year} Acme',

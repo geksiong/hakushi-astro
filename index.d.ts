@@ -228,6 +228,8 @@ export interface HakushiOptions {
 	articlesPerPage?: number;
 	/** Show a Listen control on articles that reads them aloud with the browser's speech synthesis. Defaults to `true`; hidden where unsupported. */
 	readAloud?: boolean;
+	/** Mark articles as New or Updated (for a week) or Old (after a year) from their `date` and `updated` frontmatter. Defaults to `true`. */
+	badges?: boolean;
 	/** Google Analytics 4 measurement ID (e.g. `'G-XXXXXXXXXX'`). The tag is added to production builds only. Off by default. */
 	googleAnalytics?: string | { measurementId: string } | null;
 	/** Site footer with left, middle and right text. Off by default. */
@@ -279,6 +281,7 @@ export interface HakushiResolvedConfig {
 	headerLinks: HakushiResolvedHeaderLink[];
 	articlesPerPage: number;
 	readAloud: boolean;
+	badges: boolean;
 	googleAnalytics: string | null;
 	/** href of the first favicon, or null. */
 	favicon: string | null;

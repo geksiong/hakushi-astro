@@ -9,7 +9,7 @@ import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
 import { firstMarkdownImage } from './src/lib/first-markdown-image.mjs';
 
 // Change this when loader-derived entry data changes so Astro reparses cached entries.
-const CONTENT_DIGEST_VERSION = 'auto-main-image-source-v1';
+const CONTENT_DIGEST_VERSION = 'updated-date-v1';
 
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
 export function hakushiSchema({ extend = {}, image } = {}) {
@@ -22,6 +22,7 @@ export function hakushiSchema({ extend = {}, image } = {}) {
 		__hakushiAutoMainImage: z.boolean().default(false),
 		tags: z.array(z.string()).default([]),
 		date: z.coerce.date().optional(),
+		updated: z.coerce.date().optional(),
 		author: z.string().optional(),
 		summary: z.string().optional(),
 		draft: z.boolean().default(false),
@@ -62,7 +63,7 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 						if (folderCategories && data.category == null) data.category = folderCategory(baseDir, props.filePath);
 						if (filenameDates && data.date == null) data.date = filenameDate(props.filePath);
 					}
-					for (const key of ['category', 'date', 'mainImage']) if (data[key] === undefined) delete data[key];
+					for (const key of ['category', 'date', 'updated', 'mainImage']) if (data[key] == null) delete data[key];
 					return context.parseData({ ...props, data });
 				},
 			});

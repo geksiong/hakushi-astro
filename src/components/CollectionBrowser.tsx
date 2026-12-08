@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, X, LayoutGrid, List } from 'lucide-react';
 import type { ArticleMeta } from '../lib/articles';
 import type { CollectionConfig } from '../lib/collections';
+import ArticleBadge from './ArticleBadge';
 import { formatDate } from '../lib/dates';
 
 interface CollectionBrowserProps {
@@ -313,7 +314,7 @@ export default function CollectionBrowser({
 								{article.title}
 							</h2>
 							{article.summary && <p className="text-sm text-[var(--text-muted)] line-clamp-2 mt-1">{article.summary}</p>}
-							<p className="text-xs text-[var(--text-muted)] mt-2">{metaLine(article)}</p>
+							<p className="text-xs text-[var(--text-muted)] mt-2">{metaLine(article)}<ArticleBadge date={article.date} updated={article.updated} /></p>
 						</a>
 					))}
 				</div>
@@ -328,7 +329,7 @@ export default function CollectionBrowser({
 								{article.summary && (
 									<p className="text-sm text-[var(--text-muted)] line-clamp-2 leading-relaxed">{article.summary}</p>
 								)}
-								<p className="text-xs text-[var(--text-muted)] pt-1">{metaLine(article)}</p>
+								<p className="text-xs text-[var(--text-muted)] pt-1">{metaLine(article)}<ArticleBadge date={article.date} updated={article.updated} /></p>
 							</div>
 							{article.mainImage && (
 								<img src={article.mainImage} alt="" loading="lazy" className="w-24 sm:w-36 aspect-[4/3] shrink-0 object-cover rounded-md" />

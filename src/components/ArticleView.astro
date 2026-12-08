@@ -4,6 +4,8 @@ import { getCollectionConfig } from '../lib/collections';
 import { resolveEntryTitle } from '../lib/title';
 import { taxonomySlug } from '../lib/slugs';
 import type { ReadingTime, Backlink } from '../lib/articles';
+import ArticleBadge from './ArticleBadge';
+import { isoDay } from '../lib/freshness';
 import { formatDate } from '../lib/dates';
 import { mainImageSrc } from '../lib/main-image';
 import config from 'virtual:hakushi/config';
@@ -25,6 +27,9 @@ const colName = colConfig?.name ?? entry.collection;
 const toc = headings.filter((h) => h.depth <= 4);
 const date: Date | undefined = data.date;
 const displayDate = formatDate(date);
+const day = isoDay(date);
+const updated = isoDay(data.updated);
+const showUpdated = updated && (!day || updated > day);
 ---
 
 <article class="article-container space-y-6">
@@ -60,6 +65,7 @@ const displayDate = formatDate(date);
 		<p class="text-xs text-[var(--text-muted)]">
 			{date && <time datetime={date.toISOString().slice(0, 10)}>{displayDate}</time>}
 			{date && ' · '}
+			{showUpdated && <>Updated <time datetime={updated}>{formatDate(updated)}</time>{' · '}</>}
 			{readingTime.minutes} min read
 			{data.author && ` · ${data.author}`}
 			{
@@ -93,6 +99,7 @@ const displayDate = formatDate(date);
 					</span>
 				)
 			}
+			{config.badges && (day || updated) && <ArticleBadge client:load date={day} updated={updated} />}
 		</p>
 	</header>
 

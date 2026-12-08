@@ -84,6 +84,7 @@ export const DEFAULT_CONFIG = {
 	headerLinks: DEFAULT_HEADER_LINKS,
 	articlesPerPage: 12,
 	readAloud: true,
+	badges: true,
 	googleAnalytics: null,
 	footer: DEFAULT_FOOTER,
 	notFound: DEFAULT_NOT_FOUND,

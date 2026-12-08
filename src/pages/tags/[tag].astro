@@ -6,6 +6,7 @@ import Header from '../../components/Header.astro';
 import ReaderShell from '../../layouts/ReaderShell.astro';
 import { COLLECTIONS } from '../../lib/collections';
 import ArticleListing from '../../components/ArticleListing';
+import { isoDay } from '../../lib/freshness';
 import { resolveEntryTitle } from '../../lib/title';
 import { taxonomySlug } from '../../lib/graph-data';
 import { mainImageSrc } from '../../lib/main-image';
@@ -14,6 +15,7 @@ interface ArticleCard {
 	title: string;
 	summary: string;
 	date: string;
+	updated?: string;
 	url: string;
 	collection: string;
 	mainImage?: string;
@@ -44,6 +46,7 @@ export async function getStaticPaths() {
 					title: resolveEntryTitle(doc),
 					summary: doc.data.summary ?? '',
 					date: doc.data.date?.toISOString().slice(0, 10) ?? '',
+					updated: isoDay(doc.data.updated),
 					url: `/${id}/${doc.id}`,
 					collection: id,
 					mainImage: await mainImageSrc(doc.data.mainImage),

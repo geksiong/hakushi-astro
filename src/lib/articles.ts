@@ -2,6 +2,7 @@ import { getCollection } from 'astro:content';
 import { COLLECTIONS } from './collections';
 import { getPagePaths } from './pages';
 import { resolveEntryTitle } from './title';
+import { isoDay } from './freshness';
 import { mainImageSrc } from './main-image';
 
 /** Every collection id, as a literal union for Astro's typed helpers. */
@@ -38,6 +39,7 @@ export interface ArticleMeta {
 	mainImage?: string;
 	tags: string[];
 	date?: string;
+	updated?: string;
 	author?: string;
 	summary?: string;
 	readingTime: ReadingTime;
@@ -53,6 +55,7 @@ async function toMeta(entry: ArticleEntry): Promise<ArticleMeta> {
 		mainImage: await mainImageSrc(entry.data.mainImage),
 		tags: entry.data.tags ?? [],
 		date: entry.data.date ? entry.data.date.toISOString().slice(0, 10) : undefined,
+		updated: isoDay(entry.data.updated),
 		author: entry.data.author,
 		summary: entry.data.summary,
 		readingTime: calculateReadingTime(entry.body ?? ''),
