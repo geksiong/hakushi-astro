@@ -9,7 +9,8 @@ const BUTTON =
 	Controls that fade in at the bottom once the page is scrolled down: scroll
 	to top, plus pause/resume and stop while an article is being read aloud
 	(the header's Listen control is off screen by then). Fixed to the viewport
-	bottom but lined up with the right edge of the content column.
+	bottom but lined up with the right edge of the content column, and lifted
+	to sit above the site footer when that scrolls into view.
 -->
 <div
 	id="floating-controls"
@@ -57,12 +58,22 @@ const BUTTON =
 		const main = document.querySelector('main');
 		if (main) new ResizeObserver(place).observe(main);
 
+		// The footer component can be overridden, so also accept any page-level <footer>.
+		const footer = document.querySelector<HTMLElement>('.site-footer, body > footer');
 		const SHOW_AFTER = 400;
 		const update = () => {
 			root.toggleAttribute('data-visible', window.scrollY > SHOW_AFTER);
+			if (!footer) return;
+			// Raise by however much of the footer is showing, but never off the top of the screen.
+			const overlap = window.innerHeight - footer.getBoundingClientRect().top;
+			const limit = window.innerHeight - root.offsetHeight - 32;
+			root.style.marginBottom = `${Math.max(0, Math.min(overlap, limit))}px`;
 		};
 		update();
 		window.addEventListener('scroll', update, { passive: true });
+		window.addEventListener('resize', update);
+		// Content changes can move the footer without a scroll.
+		new ResizeObserver(update).observe(document.body);
 
 		scrollTop.addEventListener('click', () => {
 			window.dispatchEvent(new CustomEvent('hakushi:user-scroll'));
