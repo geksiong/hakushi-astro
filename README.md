@@ -530,7 +530,7 @@ hakushi({
 })
 ```
 
-**Footer.** `footer` adds a bar at the bottom of every page with `left`, `middle` and `right` text. On narrow screens the three columns stack, centered. Inside the text, `[label](href)` makes a link (absolute URLs open in a new tab), `{year}` is replaced with the build year and `{title}` with the site title. Any other text, HTML included, is shown as written. The footer is off by default, and isn't shown when all three are empty. To change its markup, replace the `Footer` component (see "Override components").
+**Footer.** `footer` adds a bar at the bottom of every page with `left`, `middle` and `right` text. On narrow screens the three columns stack, centered. Inside the text, `[label](href)` makes a link (absolute URLs open in a new tab), `{year}` is replaced with the build year and `{title}` with the site title. Any other text, HTML included, is shown as written. By default the footer shows "Created with Hakushi theme" in the middle, linked to the theme's repository. Setting `footer` replaces that default entirely, so columns you leave out are empty. Set `footer: false` to remove the footer; it also isn't shown when all three are empty. To change its markup, replace the `Footer` component (see "Override components").
 
 **404 page.** `notFound.title` is the large heading on the built-in 404 page and is also used in its browser title (default `404`); `notFound.text` is the message below it, with blank lines separating paragraphs (default `No note found at this path.`).
 

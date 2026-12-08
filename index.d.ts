@@ -232,7 +232,7 @@ export interface HakushiOptions {
 	badges?: boolean;
 	/** Google Analytics 4 measurement ID (e.g. `'G-XXXXXXXXXX'`). The tag is added to production builds only. Off by default. */
 	googleAnalytics?: string | { measurementId: string } | null;
-	/** Site footer with left, middle and right text. Off by default. */
+	/** Site footer with left, middle and right text. Replaces the default "Created with Hakushi theme" footer; `false` turns it off. */
 	footer?: HakushiFooter | false | null;
 	/** Title and text of the built-in 404 page. */
 	notFound?: HakushiNotFound;

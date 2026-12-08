@@ -126,15 +126,17 @@ function normalizeFavicons(value) {
 }
 
 /**
- * `footer` takes `{ left?, middle?, right? }` text. Returns null (no footer)
- * when it is off or every slot is empty.
+ * `footer` takes `{ left?, middle?, right? }` text, which replaces the default
+ * footer as a whole. Unset uses the default. Returns null (no footer) when it
+ * is `false` or `null`, or every slot is empty.
  */
 function normalizeFooter(value) {
-	if (value === undefined || value === null || value === false) return null;
+	if (value === undefined) return { ...DEFAULT_FOOTER };
+	if (value === null || value === false) return null;
 	if (typeof value !== 'object' || Array.isArray(value)) {
 		throw new Error('[hakushi] `footer` must be an object such as `{ left: "© {year} Acme", right: "[GitHub](https://github.com/acme)" }`.');
 	}
-	const footer = { ...DEFAULT_FOOTER };
+	const footer = { left: '', middle: '', right: '' };
 	for (const slot of ['left', 'middle', 'right']) {
 		const text = value[slot];
 		if (text === undefined || text === null || text === false) continue;

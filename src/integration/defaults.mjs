@@ -14,8 +14,12 @@ export const DEFAULT_SIDEBAR_LINKS = [
 	},
 ];
 
-/** Footer text slots; an all-empty footer isn't rendered. */
-export const DEFAULT_FOOTER = { left: '', middle: '', right: '' };
+/** Footer shown when `footer` isn't configured. */
+export const DEFAULT_FOOTER = {
+	left: '',
+	middle: 'Created with [Hakushi theme](https://github.com/geksiong/hakushi-astro)',
+	right: '',
+};
 
 /** Content of the built-in 404 page. */
 export const DEFAULT_NOT_FOUND = {
