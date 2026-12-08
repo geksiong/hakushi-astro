@@ -82,8 +82,12 @@ export function labelPriority(type: GraphNodeJSON['type'], degree: number): numb
 	return type === 'tag' ? degree / 2 : degree;
 }
 
+/** One number per grid cell; far cheaper to hash than a string. */
+const cellKey = (cx: number, cy: number) => cx * 0x200000 + cy;
+
 export interface LabelBox {
-	id: string;
+	/** Index of the node this belongs to. */
+	node: number;
 	left: number;
 	top: number;
 	width: number;
@@ -95,36 +99,36 @@ export interface LabelBox {
 /**
  * Greedy label placement: walk boxes from most to least important and keep each
  * one that doesn't overlap a box already kept, or any of the `nodes` boxes.
- * Returns the kept ids.
+ * Returns the node indices of the kept boxes.
  */
-export function placeLabels(boxes: LabelBox[], nodes: LabelBox[] = []): Set<string> {
+export function placeLabels(boxes: LabelBox[], nodes: LabelBox[] = []): number[] {
 	const CELL_W = 80;
 	const CELL_H = 32;
-	const labelGrid = new Map<string, LabelBox[]>();
-	const nodeGrid = new Map<string, LabelBox[]>();
-	const kept = new Set<string>();
+	const labelGrid = new Map<number, LabelBox[]>();
+	const nodeGrid = new Map<number, LabelBox[]>();
+	const kept: number[] = [];
 
 	const cellsOf = (box: LabelBox) => {
-		const keys: string[] = [];
+		const keys: number[] = [];
 		for (let cx = Math.floor(box.left / CELL_W); cx <= Math.floor((box.left + box.width) / CELL_W); cx++) {
 			for (let cy = Math.floor(box.top / CELL_H); cy <= Math.floor((box.top + box.height) / CELL_H); cy++) {
-				keys.push(`${cx},${cy}`);
+				keys.push(cellKey(cx, cy));
 			}
 		}
 		return keys;
 	};
-	const insert = (grid: Map<string, LabelBox[]>, box: LabelBox, keys: string[]) => {
+	const insert = (grid: Map<number, LabelBox[]>, box: LabelBox, keys: number[]) => {
 		for (const key of keys) {
 			const cell = grid.get(key);
 			if (cell) cell.push(box);
 			else grid.set(key, [box]);
 		}
 	};
-	const hits = (grid: Map<string, LabelBox[]>, box: LabelBox, keys: string[]) =>
+	const hits = (grid: Map<number, LabelBox[]>, box: LabelBox, keys: number[]) =>
 		keys.some((key) =>
 			grid.get(key)?.some(
 				(other) =>
-					other.id !== box.id &&
+					other.node !== box.node &&
 					box.left < other.left + other.width &&
 					other.left < box.left + box.width &&
 					box.top < other.top + other.height &&
@@ -136,7 +140,7 @@ export function placeLabels(boxes: LabelBox[], nodes: LabelBox[] = []): Set<stri
 	for (const box of boxes) {
 		const keys = cellsOf(box);
 		if (hits(labelGrid, box, keys) || (!box.overNodes && hits(nodeGrid, box, keys))) continue;
-		kept.add(box.id);
+		kept.push(box.node);
 		insert(labelGrid, box, keys);
 	}
 	return kept;
@@ -169,14 +173,14 @@ export function rectCollide<T extends Body>(nodes: T[], extent: (node: T) => Ext
 		const px = nodes.map((n) => (n.x ?? 0) + (n.vx ?? 0));
 		// Centre of the rectangle, which sits below the node's own centre.
 		const py = nodes.map((n, i) => (n.y ?? 0) + (n.vy ?? 0) + (extents[i].below - extents[i].above) / 2);
-		const grid = new Map<string, number[]>();
+		const grid = new Map<number, number[]>();
 		nodes.forEach((node, i) => {
 			const cx = Math.floor(px[i] / cellW);
 			const cy = Math.floor(py[i] / cellH);
 			// Only nodes already in the grid are compared, so each pair runs once.
 			for (let gx = cx - 1; gx <= cx + 1; gx++) {
 				for (let gy = cy - 1; gy <= cy + 1; gy++) {
-					for (const j of grid.get(`${gx},${gy}`) ?? []) {
+					for (const j of grid.get(cellKey(gx, gy)) ?? []) {
 						const a = extents[i];
 						const b = extents[j];
 						const dx = px[i] - px[j];
@@ -197,10 +201,164 @@ export function rectCollide<T extends Body>(nodes: T[], extent: (node: T) => Ext
 					}
 				}
 			}
-			const key = `${cx},${cy}`;
+			const key = cellKey(cx, cy);
 			const cell = grid.get(key);
 			if (cell) cell.push(i);
 			else grid.set(key, [i]);
 		});
+	};
+}
+
+/**
+ * Force layout on the surface of a unit sphere: nodes repel, links pull, and
+ * every step is projected back onto the surface. Distant nodes repel as whole
+ * grid cells rather than one by one, so a step doesn't compare every pair.
+ */
+export function createSphereLayout(
+	nodes: GraphNodeJSON[],
+	edges: { a: number; b: number }[],
+	known: Map<string, [number, number, number]>,
+	knownAlpha: number
+) {
+	const n = nodes.length;
+	const x = new Float64Array(n);
+	const y = new Float64Array(n);
+	const z = new Float64Array(n);
+	const fx = new Float64Array(n);
+	const fy = new Float64Array(n);
+	const fz = new Float64Array(n);
+
+	// Seed on an even (Fibonacci) lattice, ordered so that nodes of the same
+	// collection start together and settle quickly.
+	const group = (i: number) => nodes[i].collection ?? nodes[i].type;
+	const order = nodes
+		.map((_, i) => i)
+		.sort((a, b) => group(a).localeCompare(group(b)) || nodes[a].id.localeCompare(nodes[b].id));
+	order.forEach((i, rank) => {
+		y[i] = 1 - (2 * (rank + 0.5)) / n;
+		const ring = Math.sqrt(Math.max(0, 1 - y[i] * y[i]));
+		const theta = Math.PI * (3 - Math.sqrt(5)) * rank;
+		x[i] = Math.cos(theta) * ring;
+		z[i] = Math.sin(theta) * ring;
+	});
+	let placed = 0;
+	nodes.forEach((node, i) => {
+		const at = known.get(node.id);
+		if (!at) return;
+		[x[i], y[i], z[i]] = at;
+		placed++;
+	});
+	let alpha = placed === n ? knownAlpha : placed > 0 ? 0.6 : 1;
+
+	// Spring rest length (chord) that would tile the sphere evenly.
+	const restLength = Math.min(0.9, 2.6 / Math.sqrt(Math.max(n, 1)));
+	// About 260 steps to settle, or 130 on a big graph.
+	const cooling = n > 1000 ? 0.97 : 0.985;
+	const repulsion = 0.25 / Math.max(n, 1);
+	const GRID = 8; // cells per axis
+	const cellOf = (v: number) => Math.min(GRID - 1, Math.floor(((v + 1) / 2) * GRID));
+
+	const repel = (i: number, ox: number, oy: number, oz: number, weight: number) => {
+		const dx = x[i] - ox;
+		const dy = y[i] - oy;
+		const dz = z[i] - oz;
+		const d2 = dx * dx + dy * dy + dz * dz + 1e-4;
+		const f = (repulsion * weight) / (d2 * Math.sqrt(d2));
+		fx[i] += dx * f;
+		fy[i] += dy * f;
+		fz[i] += dz * f;
+	};
+
+	const step = () => {
+		fx.fill(0);
+		fy.fill(0);
+		fz.fill(0);
+
+		interface Cell {
+			cx: number;
+			cy: number;
+			cz: number;
+			x: number;
+			y: number;
+			z: number;
+			members: number[];
+		}
+		const cells = new Map<number, Cell>();
+		for (let i = 0; i < n; i++) {
+			const cx = cellOf(x[i]);
+			const cy = cellOf(y[i]);
+			const cz = cellOf(z[i]);
+			const key = (cx * GRID + cy) * GRID + cz;
+			let cell = cells.get(key);
+			if (!cell) cells.set(key, (cell = { cx, cy, cz, x: 0, y: 0, z: 0, members: [] }));
+			cell.x += x[i];
+			cell.y += y[i];
+			cell.z += z[i];
+			cell.members.push(i);
+		}
+		const list = [...cells.values()];
+		for (const cell of list) {
+			cell.x /= cell.members.length;
+			cell.y /= cell.members.length;
+			cell.z /= cell.members.length;
+		}
+		for (const here of list) {
+			for (const there of list) {
+				const near =
+					Math.abs(here.cx - there.cx) <= 1 &&
+					Math.abs(here.cy - there.cy) <= 1 &&
+					Math.abs(here.cz - there.cz) <= 1;
+				for (const i of here.members) {
+					if (near) {
+						for (const j of there.members) if (j !== i) repel(i, x[j], y[j], z[j], 1);
+					} else {
+						repel(i, there.x, there.y, there.z, there.members.length);
+					}
+				}
+			}
+		}
+
+		for (const { a, b } of edges) {
+			const dx = x[b] - x[a];
+			const dy = y[b] - y[a];
+			const dz = z[b] - z[a];
+			const d = Math.hypot(dx, dy, dz) || 1e-4;
+			const f = (0.4 * (d - restLength)) / d;
+			fx[a] += dx * f;
+			fy[a] += dy * f;
+			fz[a] += dz * f;
+			fx[b] -= dx * f;
+			fy[b] -= dy * f;
+			fz[b] -= dz * f;
+		}
+
+		const maxStep = 0.08 * alpha;
+		for (let i = 0; i < n; i++) {
+			const force = Math.hypot(fx[i], fy[i], fz[i]);
+			const k = force > maxStep ? maxStep / force : 1;
+			x[i] += fx[i] * k;
+			y[i] += fy[i] * k;
+			z[i] += fz[i] * k;
+			const len = Math.hypot(x[i], y[i], z[i]) || 1;
+			x[i] /= len;
+			y[i] /= len;
+			z[i] /= len;
+		}
+		alpha *= cooling;
+	};
+
+	const settled = () => alpha <= 0.02;
+	return {
+		x,
+		y,
+		z,
+		alpha: () => alpha,
+		settled,
+		/** Step until settled or out of time (always at least once). */
+		run: (milliseconds: number) => {
+			const deadline = performance.now() + milliseconds;
+			do step();
+			while (!settled() && performance.now() < deadline);
+		},
 	};
 }

@@ -451,6 +451,8 @@ Hakushi owns the unified Markdown processor. Take care not to replace `markdown.
 
 In the small graph beside an article, clicking a node opens it directly.
 
+Both layouts, flat and sphere, are drawn on a canvas and redraw only when something changes. With more than 2,000 connections, only a sample is drawn while the graph is moving.
+
 ## Read aloud
 
 Articles show a **Listen** control in their metadata line. It reads the title, summary and body aloud using the browser's built-in speech synthesis (the Web Speech API), in the site's `lang`, highlighting each block as it is spoken. While reading, it turns into pause/resume and stop icons, and the same controls appear beside the scroll-to-top button, which sits at the bottom of the screen in line with the article's right edge once the page is scrolled down. Reading follows along by scrolling until you scroll yourself, and picks up again when the spoken block is back on screen. Code blocks, diagrams, charts, music notation, tables and display math are skipped; inline math is read as "formula". The control only appears in browsers that support speech synthesis. Set `readAloud: false` to remove it.
