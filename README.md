@@ -442,6 +442,15 @@ Clicking an article image or a rendered Mermaid diagram opens it in a full-scree
 
 Hakushi owns the unified Markdown processor. Take care not to replace `markdown.processor` when adding more Markdown configuration.
 
+## Knowledge graph
+
+`/graph` shows every article with its category, tags and wikilinks. Labels appear where there is room, most connected first; zoom in to see more. Sites with more than 80 articles open with tags switched off, and tags used by only one article are hidden until **Single-use tags** is switched on.
+
+- **Click a node** to isolate it and its direct connections, then use **Open article** (or category, or tag) in the panel. Escape, or a click on the background, returns to the full graph.
+- **Search** highlights matches and what they connect to, including articles whose matching tag is hidden. Enter zooms to the matches.
+
+In the small graph beside an article, clicking a node opens it directly.
+
 ## Read aloud
 
 Articles show a **Listen** control in their metadata line. It reads the title, summary and body aloud using the browser's built-in speech synthesis (the Web Speech API), in the site's `lang`, highlighting each block as it is spoken. While reading, it turns into pause/resume and stop icons, and the same controls appear beside the scroll-to-top button, which sits at the bottom of the screen in line with the article's right edge once the page is scrolled down. Reading follows along by scrolling until you scroll yourself, and picks up again when the spoken block is back on screen. Code blocks, diagrams, charts, music notation, tables and display math are skipped; inline math is read as "formula". The control only appears in browsers that support speech synthesis. Set `readAloud: false` to remove it.

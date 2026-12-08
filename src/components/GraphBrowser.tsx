@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { Globe, Network, Search } from 'lucide-react';
+import { ArrowRight, Globe, Maximize, Network, Search, X } from 'lucide-react';
 import type { GraphJSON, GraphNodeJSON, GraphLinkJSON } from '../lib/graph-data';
+import {
+	LABEL_LINE_HEIGHT,
+	buildAdjacency,
+	labelPriority,
+	nodeRadius,
+	placeLabels,
+	rectCollide,
+	wrapLabel,
+	type LabelBox,
+} from '../lib/graph-layout';
 
 type NodeDatum = GraphNodeJSON & d3.SimulationNodeDatum;
 
@@ -14,6 +24,19 @@ interface GraphBrowserProps {
 
 const FOCUS_COLOR = '#f59e0b';
 const LAYOUT_KEY = 'hakushi:graph-layout';
+/** Above this many articles the graph opens with tags switched off. */
+const TAGS_OFF_ABOVE = 80;
+const LABEL_GAP = 4;
+
+/** What a hover or search lights up: the nodes themselves and what they touch. */
+interface Highlight {
+	primary: Set<string>;
+	related: Set<string>;
+}
+
+function typeColor(type: GraphNodeJSON['type']): string {
+	return type === 'article' ? 'var(--primary)' : type === 'category' ? 'var(--accent)' : 'var(--secondary)';
+}
 
 type GraphLayout = 'flat' | 'sphere';
 
@@ -93,6 +116,35 @@ function TypeToggle({
 	);
 }
 
+function NodeSummary({
+	node,
+	connections,
+	isFocus,
+}: {
+	node: GraphNodeJSON;
+	connections: number;
+	isFocus: boolean;
+}) {
+	return (
+		<>
+			<p className="font-semibold text-[var(--text-main)] flex items-baseline gap-1.5">
+				<span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: typeColor(node.type) }} />
+				{node.name}
+			</p>
+			<p className="text-[var(--text-muted)] capitalize">Type: {node.type}</p>
+			{node.collection && <p className="text-[var(--text-muted)]">Collection: {node.collection}</p>}
+			<p className="text-[var(--text-muted)]">
+				{connections} direct {connections === 1 ? 'connection' : 'connections'}
+			</p>
+			{isFocus && (
+				<p className="font-semibold" style={{ color: FOCUS_COLOR }}>
+					Current article
+				</p>
+			)}
+		</>
+	);
+}
+
 /**
  * Ported from the reference project's GraphBrowser.tsx. The graph itself is
  * generated at build time from every article collection (articles, their
@@ -103,7 +155,12 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 	const svgRef = useRef<SVGSVGElement>(null);
 
 	const [showCategories, setShowCategories] = useState(true);
-	const [showTags, setShowTags] = useState(true);
+	const [showTags, setShowTags] = useState(
+		() => isSubGraph || graph.nodes.filter((n) => n.type === 'article').length <= TAGS_OFF_ABOVE
+	);
+	const [showSingleTags, setShowSingleTags] = useState(false);
+	// Clicking a node isolates it and its direct connections.
+	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [hoveredNode, setHoveredNode] = useState<GraphNodeJSON | null>(null);
 	const [themeTick, setThemeTick] = useState(0);
@@ -116,6 +173,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 	}, [isSubGraph]);
 
 	const setLayout = (value: GraphLayout) => {
+		setHoveredNode(null);
 		setLayoutState(value);
 		try {
 			window.localStorage.setItem(LAYOUT_KEY, value);
@@ -124,9 +182,29 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 		}
 	};
 	const sphereMode = layout === 'sphere' && !isSubGraph;
-	// Last pan/zoom viewport, reapplied when the graph is redrawn (theme change)
-	// so the reader doesn't lose their place.
-	const viewTransformRef = useRef<d3.ZoomTransform | null>(null);
+	// Viewports the reader has panned/zoomed to, per scene ('' is the overview),
+	// reapplied on redraw so they don't lose their place.
+	const viewsRef = useRef(new Map<string, d3.ZoomTransform>());
+	// Overview node positions, so filters and isolating a node don't reshuffle it.
+	const positionsRef = useRef(new Map<string, { x: number; y: number }>());
+	const toolbarRef = useRef<HTMLDivElement>(null);
+	const searchHighlightRef = useRef<Highlight | null>(null);
+	// Set by the current D3 scene for use from React.
+	const sceneRef = useRef<{ refresh: () => void; fit: (ids?: Set<string>) => void } | null>(null);
+
+	const select = (id: string | null) => {
+		setHoveredNode(null);
+		setSelectedId(id);
+	};
+
+	useEffect(() => {
+		if (!selectedId) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') select(null);
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [selectedId]);
 
 	// Re-render colors when the appearance scheme changes: applyTheme() writes
 	// CSS custom properties + the dark class onto <html>, which we observe here
@@ -139,45 +217,57 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 		return () => observer.disconnect();
 	}, []);
 
+	// Connections in the whole graph, whatever the filters currently hide.
+	const fullAdjacency = useMemo(() => buildAdjacency(graph.links), [graph]);
+	const degreeOf = (id: string) => fullAdjacency.get(id)?.size ?? 0;
+	const selectedNode = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined;
+	const singleTagCount = useMemo(
+		() => graph.nodes.filter((n) => n.type === 'tag' && (fullAdjacency.get(n.id)?.size ?? 0) < 2).length,
+		[graph, fullAdjacency]
+	);
+
 	// Construct Nodes and Links
 	const { nodes, links } = useMemo(() => {
-		const q = searchQuery.trim().toLowerCase();
-
 		const nodeList: NodeDatum[] = [];
 		const linkList: (GraphLinkJSON & d3.SimulationLinkDatum<NodeDatum>)[] = [];
+		const neighbors = selectedId ? fullAdjacency.get(selectedId) : undefined;
 
 		for (const raw of graph.nodes) {
-			if (raw.type === 'category' && !showCategories) continue;
-			if (raw.type === 'tag' && !showTags) continue;
-			if (q && !raw.name.toLowerCase().includes(q) && !raw.id.toLowerCase().includes(q)) {
-				continue;
+			const degree = fullAdjacency.get(raw.id)?.size ?? 0;
+			if (selectedId) {
+				// An isolated neighbourhood is complete: filters don't apply.
+				if (raw.id !== selectedId && !neighbors?.has(raw.id)) continue;
+			} else if (!isSubGraph) {
+				if (raw.type === 'category' && !showCategories) continue;
+				if (raw.type === 'tag' && (!showTags || (!showSingleTags && degree < 2))) continue;
 			}
-			nodeList.push({ ...raw });
+			nodeList.push({ ...raw, val: isSubGraph ? raw.val : nodeRadius(raw.type, degree) });
 		}
 
 		const ids = new Set(nodeList.map((n) => n.id));
 		for (const link of graph.links) {
-			if (ids.has(String(link.source)) && ids.has(String(link.target))) {
-				linkList.push({ ...link });
-			}
+			if (ids.has(link.source) && ids.has(link.target)) linkList.push({ ...link });
 		}
 
 		return { nodes: nodeList, links: linkList };
-	}, [graph, showCategories, showTags, searchQuery]);
+	}, [graph, fullAdjacency, isSubGraph, showCategories, showTags, showSingleTags, selectedId]);
 
-	// Highlight connections map
-	const neighborsMap = useMemo(() => {
-		const map = new Map<string, Set<string>>();
-		links.forEach((link) => {
-			const sId = String(link.source);
-			const tId = String(link.target);
-			if (!map.has(sId)) map.set(sId, new Set());
-			if (!map.has(tId)) map.set(tId, new Set());
-			map.get(sId)!.add(tId);
-			map.get(tId)!.add(sId);
-		});
-		return map;
-	}, [links]);
+	// Search highlights rather than filters, so matches keep their context. It
+	// runs over the whole graph: a hidden tag still lights up its articles.
+	const search = useMemo(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return null;
+		const visible = new Set(nodes.map((n) => n.id));
+		const primary = new Set<string>();
+		const related = new Set<string>();
+		for (const node of graph.nodes) {
+			if (!node.name.toLowerCase().includes(q) && !node.id.toLowerCase().includes(q)) continue;
+			if (visible.has(node.id)) primary.add(node.id);
+			for (const id of fullAdjacency.get(node.id) ?? []) if (visible.has(id)) related.add(id);
+		}
+		for (const id of primary) related.delete(id);
+		return { primary, related };
+	}, [graph, fullAdjacency, nodes, searchQuery]);
 
 	// D3 Render & Simulation
 	useEffect(() => {
@@ -189,13 +279,12 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 		const svg = d3.select(svgRef.current);
 		svg.selectAll('*').remove();
 
-		const g = svg.append('g').attr('class', 'graph-container');
-
 		// Color helpers
 		const primaryColor = cssVar('--primary', '#6366f1');
 		const accentColor = cssVar('--accent', '#06b6d4');
 		const secondaryColor = cssVar('--secondary', '#a855f7');
 		const borderColor = cssVar('--border', '#334155');
+		const mutedColor = cssVar('--text-muted', '#94a3b8');
 
 		const getNodeColor = (node: NodeDatum) => {
 			if (node.id === focus) return FOCUS_COLOR;
@@ -211,14 +300,83 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			typeof endpoint === 'object' && endpoint !== null
 				? ((endpoint as { id: string }).id ?? String(endpoint))
 				: String(endpoint);
-		const adjacency = new Map<string, Set<string>>();
-		for (const link of links) {
-			const sId = endId(link.source);
-			const tId = endId(link.target);
-			if (!adjacency.has(sId)) adjacency.set(sId, new Set());
-			if (!adjacency.has(tId)) adjacency.set(tId, new Set());
-			adjacency.get(sId)!.add(tId);
-			adjacency.get(tId)!.add(sId);
+		const adjacency = buildAdjacency(
+			links.map((link) => ({ ...link, source: endId(link.source), target: endId(link.target) }))
+		);
+
+		// Wrapped, measured labels, and the order they claim space in.
+		const measure = document.createElement('canvas').getContext('2d');
+		const fontFamily = getComputedStyle(containerRef.current).fontFamily;
+		const fontSize = isSubGraph ? 10 : 12;
+		const fontWeight = (d: NodeDatum) => (d.type === 'tag' ? 400 : d.type === 'category' ? 700 : 600);
+		const labelInfo = new Map(
+			nodes.map((d) => {
+				const lines = wrapLabel(d.name);
+				if (measure) measure.font = `${fontWeight(d)} ${fontSize}px ${fontFamily}`;
+				const width = Math.max(...lines.map((l) => measure?.measureText(l).width ?? l.length * 7), 0);
+				return [d.id, { lines, width, height: lines.length * LABEL_LINE_HEIGHT }] as const;
+			})
+		);
+		const priority = new Map(
+			nodes.map((d) => [d.id, labelPriority(d.type, fullAdjacency.get(d.id)?.size ?? 0)] as const)
+		);
+		const byPriority = [...nodes].sort(
+			(a, b) => priority.get(b.id)! - priority.get(a.id)! || a.id.localeCompare(b.id)
+		);
+
+		let hoveredId: string | null = null;
+		const currentHighlight = (): Highlight | null => {
+			if (hoveredId) {
+				return { primary: new Set([hoveredId]), related: adjacency.get(hoveredId) ?? new Set() };
+			}
+			const found = searchHighlightRef.current;
+			return found && found.primary.size + found.related.size > 0 ? found : null;
+		};
+		/** Label candidates, most important first; a highlight narrows them. */
+		const labelOrder = (hl: Highlight | null): NodeDatum[] => {
+			if (!hl) return isSubGraph ? [] : byPriority;
+			return [
+				...byPriority.filter((d) => hl.primary.has(d.id)),
+				...byPriority.filter((d) => hl.related.has(d.id) && !hl.primary.has(d.id)),
+			];
+		};
+		const appendLabels = (
+			groups: d3.Selection<SVGGElement, NodeDatum, SVGGElement, unknown>
+		): d3.Selection<SVGTextElement, NodeDatum, SVGGElement, unknown> => {
+			const text = groups
+				.append('text')
+				.attr('text-anchor', 'middle')
+				.attr('font-size', `${fontSize}px`)
+				.attr('font-weight', fontWeight)
+				.attr('fill', 'currentColor')
+				// A background-coloured outline keeps text readable over edges.
+				.attr('stroke', cssVar('--bg-main', '#ffffff'))
+				.attr('stroke-width', 3)
+				.attr('stroke-linejoin', 'round')
+				.attr('paint-order', 'stroke')
+				.attr('class', 'text-[var(--text-main)] pointer-events-none select-none');
+			text
+				.selectAll('tspan')
+				.data((d) => labelInfo.get(d.id)!.lines)
+				.enter()
+				.append('tspan')
+				.attr('x', 0)
+				.attr('y', (_, i) => i * LABEL_LINE_HEIGHT + fontSize)
+				.text((line) => line);
+			return text;
+		};
+		const activate = (d: NodeDatum) => {
+			if (isSubGraph) {
+				// The small article sidebar graph has no details panel.
+				if (d.url) window.location.assign(d.url);
+			} else {
+				select(d.id);
+			}
+		};
+		if (!isSubGraph) {
+			svg.on('click.clear', (event: MouseEvent) => {
+				if (event.target === svgRef.current) select(null);
+			});
 		}
 
 		/**
@@ -353,7 +511,6 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				.x((p) => p.x)
 				.y((p) => p.y)
 				.curve(d3.curveCatmullRom);
-			const mutedColor = cssVar('--text-muted', '#94a3b8');
 			const linkElements = linkLayer
 				.selectAll<SVGPathElement, (typeof edges)[number]>('path')
 				.data(edges)
@@ -388,44 +545,52 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				.attr('stroke', '#ffffff')
 				.attr('stroke-width', 1.5);
 
-			const labels = nodeElements
-				.append('text')
-				.text((d) => d.name)
-				.attr('x', (d) => d.val + 6)
-				.attr('y', 4)
-				.attr('font-size', '12px')
-				.attr('font-weight', (d) => (d.type === 'article' ? '600' : '400'))
-				.attr('fill', 'currentColor')
-				.attr('class', 'text-[var(--text-main)] pointer-events-none select-none');
+			const labels = appendLabels(nodeElements).attr('transform', (d) => `translate(0,${d.val + LABEL_GAP})`);
 
-			let hoveredId: string | null = null;
 			const depthOpacity = (z: number) => 0.18 + 0.82 * ((z + 1) / 2) ** 1.5;
 
 			const draw = () => {
 				const r = baseRadius * view.scale;
 				globe.attr('cx', cx).attr('cy', cy).attr('r', r * (PERSPECTIVE / Math.sqrt(PERSPECTIVE ** 2 - 1)));
 				const projected = pos.map(project);
-				const neighborIds = hoveredId ? adjacency.get(hoveredId) : undefined;
+				const hl = currentHighlight();
 				const hoveredIndex = hoveredId ? index.get(hoveredId) : undefined;
 				const highlightColor = hoveredIndex !== undefined ? getNodeColor(nodes[hoveredIndex]) : mutedColor;
 				const touches = (a: number, b: number) =>
 					hoveredIndex !== undefined && (a === hoveredIndex || b === hoveredIndex);
 
+				const nodeScale = (p: { z: number; s: number }) => 0.55 + 0.45 * ((p.z + 1) / 2) * p.s;
+
 				nodeElements
 					.attr('transform', (_, i) => {
 						const p = projected[i];
-						return `translate(${p.x},${p.y}) scale(${0.55 + 0.45 * ((p.z + 1) / 2) * p.s})`;
+						return `translate(${p.x},${p.y}) scale(${nodeScale(p)})`;
 					})
 					.attr('opacity', (d, i) => {
 						const base = depthOpacity(projected[i].z);
-						if (!hoveredId) return base;
-						if (d.id === hoveredId || d.id === focus || neighborIds?.has(d.id)) return Math.max(base, 0.9);
+						if (!hl) return base;
+						if (hl.primary.has(d.id) || hl.related.has(d.id) || d.id === focus) return Math.max(base, 0.9);
 						return base * 0.12;
 					});
-				labels.attr('opacity', (d, i) => {
-					if (hoveredId && (d.id === hoveredId || neighborIds?.has(d.id))) return 1;
-					// Only label the near hemisphere to keep the globe legible.
-					return projected[i].z > 0.15 ? Math.min(1, (projected[i].z - 0.15) * 2.5) : 0;
+				// Only label the near hemisphere, and only where there's room.
+				const boxes: LabelBox[] = [];
+				for (const d of labelOrder(hl)) {
+					const p = projected[index.get(d.id)!];
+					if (!hl && p.z <= 0.15) continue;
+					const { width: w, height: h } = labelInfo.get(d.id)!;
+					const k = nodeScale(p);
+					boxes.push({
+						id: d.id,
+						left: p.x - (w / 2) * k,
+						top: p.y + (d.val + LABEL_GAP) * k,
+						width: w * k,
+						height: h * k,
+					});
+				}
+				const shown = placeLabels(boxes);
+				labels.attr('opacity', (d) => {
+					if (!shown.has(d.id)) return 0;
+					return hl ? 1 : Math.min(1, (projected[index.get(d.id)!].z - 0.15) * 2.5);
 				});
 				// Paint far nodes first so near ones sit on top.
 				nodeElements.sort((a, b) => projected[index.get(a.id)!].z - projected[index.get(b.id)!].z);
@@ -438,8 +603,9 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					})
 					.attr('stroke-opacity', ({ a, b }) => {
 						const depth = depthOpacity((projected[a].z + projected[b].z) / 2) * 0.4;
-						if (!hoveredId) return depth;
-						return touches(a, b) ? 1 : 0.03;
+						if (hoveredId) return touches(a, b) ? 1 : 0.03;
+						if (!hl) return depth;
+						return hl.primary.has(nodes[a].id) || hl.primary.has(nodes[b].id) ? Math.max(depth, 0.5) : 0.03;
 					})
 					.attr('stroke', ({ a, b }) => (touches(a, b) ? highlightColor : mutedColor))
 					.attr('stroke-width', (d) => (d.type === 'explicit-link' ? 2 : 1) + (touches(d.a, d.b) ? 1.5 : 0))
@@ -465,7 +631,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					const dx = t.x - last.x;
 					const dy = t.y - last.y;
 					last = { x: t.x, y: t.y };
-					if (event.sourceEvent?.type !== 'wheel' && Math.hypot(dx, dy) > 0) {
+					if (event.sourceEvent && event.sourceEvent.type !== 'wheel' && Math.hypot(dx, dy) > 0) {
 						dragMoved = true;
 						const speed = 1 / (baseRadius * view.scale);
 						view.yaw += dx * speed;
@@ -496,8 +662,15 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 						dragMoved = false;
 						return;
 					}
-					if (d.url) window.location.assign(d.url);
+					activate(d);
 				});
+
+			sceneRef.current = {
+				refresh: draw,
+				fit: () => {
+					svg.call(zoom.transform as never, d3.zoomIdentity);
+				},
+			};
 
 			const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 			let lastTime = 0;
@@ -517,31 +690,48 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			});
 			draw();
 
-			return () => timer.stop();
+			return () => {
+				timer.stop();
+				sceneRef.current = null;
+			};
 		}
 
 		if (sphereMode) {
 			return renderSphere();
 		}
 
-		// Zoom behavior
-		const zoom = d3
-			.zoom<SVGSVGElement, unknown>()
-			.scaleExtent([0.2, 4])
-			.on('zoom', (event) => {
-				viewTransformRef.current = event.transform;
-				g.attr('transform', event.transform);
+		const g = svg.append('g').attr('class', 'graph-container');
+		const sceneKey = selectedId ?? '';
+
+		// Reuse known overview positions. Newcomers (tags just switched on) start
+		// beside a neighbour instead of flying in from the middle.
+		let unplaced = 0;
+		if (!isSubGraph && !selectedId) {
+			for (const node of nodes) {
+				if (node.x !== undefined) continue;
+				const known = positionsRef.current.get(node.id);
+				if (known) {
+					node.x = known.x;
+					node.y = known.y;
+				}
+			}
+			nodes.forEach((node, i) => {
+				if (node.x !== undefined) return;
+				unplaced++;
+				for (const id of adjacency.get(node.id) ?? []) {
+					const near = positionsRef.current.get(id);
+					if (!near) continue;
+					node.x = near.x + Math.cos(i) * 30;
+					node.y = near.y + Math.sin(i) * 30;
+					break;
+				}
 			});
-
-		svg.call(zoom as never);
-
-		// Restore the previous viewport after a theme-triggered redraw.
-		if (viewTransformRef.current) {
-			svg.call(zoom.transform as never, viewTransformRef.current);
+		} else {
+			unplaced = nodes.filter((n) => n.x === undefined).length;
 		}
+		const startAlpha = unplaced === 0 ? 0.02 : unplaced === nodes.length ? 1 : 0.6;
 
-		const degree = new Map<string, number>();
-		for (const [id, set] of adjacency) degree.set(id, set.size);
+		const degree = (id: string) => adjacency.get(id)?.size ?? 1;
 
 		// Force Simulation
 		const simulation = d3
@@ -553,7 +743,10 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					.id((d) => d.id)
 					.distance((d) => {
 						if (isSubGraph) return 45;
-						return d.type === 'category' ? 90 : d.type === 'tag' ? 70 : 130;
+						// A hub's labelled neighbours fill a disc around it, so the
+						// distance has to grow with the square root of their number.
+						const hub = Math.max(degree(endId(d.source)), degree(endId(d.target)));
+						return Math.max(d.type === 'explicit-link' ? 120 : 70, 30 * Math.sqrt(hub));
 					})
 					// Category links are firm springs so each category's articles
 					// gather into a cluster. Other links use d3's degree-based
@@ -562,12 +755,9 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					// cluster into one blob.
 					.strength((d) => {
 						if (isSubGraph) return 0.7;
-						if (d.type === 'category') return 0.8;
-						const deg = Math.min(
-							degree.get(endId(d.source)) ?? 1,
-							degree.get(endId(d.target)) ?? 1
-						);
-						return (d.type === 'tag' ? 1 : 0.4) / deg;
+						if (d.type === 'category') return 0.15;
+						const deg = Math.min(degree(endId(d.source)), degree(endId(d.target)));
+						return (d.type === 'tag' ? (selectedId ? 0.15 : 0.4) : 0.4) / deg;
 					})
 			)
 			// Tags barely repel so they sit snugly around their article; the cap
@@ -578,20 +768,38 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					.forceManyBody<NodeDatum>()
 					.strength((d) => {
 						if (isSubGraph) return -120;
-						return d.type === 'category' ? -550 : d.type === 'tag' ? -110 : -380;
+						return d.type === 'category' ? -900 : d.type === 'tag' ? -110 : -220;
 					})
 					.distanceMax(isSubGraph ? 400 : 900)
 			)
 			.force('center', d3.forceCenter(width / 2, height / 2))
-			// Light gravity keeps the clusters on screen without crushing them.
-			.force('x', d3.forceX(width / 2).strength(isSubGraph ? 0.02 : 0.012))
-			.force('y', d3.forceY(height / 2).strength(isSubGraph ? 0.02 : 0.012))
-			.force('collision', d3.forceCollide<NodeDatum>().radius((d) => d.val + (isSubGraph ? 8 : 18)));
+			// Light gravity keeps the clusters on screen without crushing them;
+			// stronger along the canvas's short side so the graph fills its shape.
+			.force('x', d3.forceX(width / 2).strength(isSubGraph ? 0.02 : width >= height ? 0.015 : 0.08))
+			.force('y', d3.forceY(height / 2).strength(isSubGraph ? 0.02 : width >= height ? 0.08 : 0.015))
+			.alpha(startAlpha)
+			.stop();
+
+		if (isSubGraph) {
+			simulation.force('collision', d3.forceCollide<NodeDatum>().radius((d) => d.val + 8));
+		} else {
+			simulation.force(
+				'collision',
+				rectCollide(nodes, (d) => {
+					const label = labelInfo.get(d.id)!;
+					return {
+						halfWidth: Math.max(d.val, label.width / 2) + 5,
+						above: d.val + 4,
+						below: d.val + LABEL_GAP + label.height + 4,
+					};
+				}) as d3.Force<NodeDatum, undefined>
+			);
+		}
 
 		// Most categories hold only one or two articles, so the visible groups
 		// are collections: pull each collection's articles toward their shared
 		// centroid. Categories and tags follow along via their links.
-		if (!isSubGraph) {
+		if (!isSubGraph && !selectedId) {
 			const clusterForce = (alpha: number) => {
 				const centroids = new Map<string, { x: number; y: number; k: number }>();
 				for (const node of nodes) {
@@ -606,8 +814,8 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					if (node.type !== 'article' || !node.collection) continue;
 					const c = centroids.get(node.collection)!;
 					if (c.k < 2) continue;
-					node.vx = (node.vx ?? 0) + (c.x / c.k - (node.x ?? 0)) * 0.25 * alpha;
-					node.vy = (node.vy ?? 0) + (c.y / c.k - (node.y ?? 0)) * 0.25 * alpha;
+					node.vx = (node.vx ?? 0) + (c.x / c.k - (node.x ?? 0)) * 0.05 * alpha;
+					node.vy = (node.vy ?? 0) + (c.y / c.k - (node.y ?? 0)) * 0.05 * alpha;
 				}
 			};
 			simulation.force('cluster', clusterForce as d3.Force<NodeDatum, undefined>);
@@ -620,20 +828,19 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			.data(links)
 			.enter()
 			.append('line')
-			.attr('stroke', borderColor)
-			.attr('stroke-opacity', 0.5)
-			.attr('stroke-width', (d: GraphLinkJSON) => (d.type === 'explicit-link' ? 2 : 1))
-			.attr('stroke-dasharray', (d: GraphLinkJSON) => (d.type === 'tag' ? '3,3' : 'none'))
+			.attr('vector-effect', 'non-scaling-stroke')
 			.style('transition', 'stroke-opacity 150ms ease, stroke 150ms ease, stroke-width 150ms ease');
 
 		// Nodes render
 		let dragMoved = false;
 		let dragStartX = 0;
 		let dragStartY = 0;
+		// Keep the whole graph framed until the reader takes over the viewport.
+		let autoFit = !viewsRef.current.has(sceneKey);
 
 		const nodeElements = g
 			.append('g')
-			.selectAll('g')
+			.selectAll<SVGGElement, NodeDatum>('g')
 			.data(nodes)
 			.enter()
 			.append('g')
@@ -641,10 +848,7 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			.call(
 				d3
 					.drag<SVGGElement, NodeDatum>()
-					.on('start', (event, d) => {
-						if (!event.active) simulation.alphaTarget(0.3).restart();
-						d.fx = d.x;
-						d.fy = d.y;
+					.on('start', (event) => {
 						dragMoved = false;
 						const source = event.sourceEvent as PointerEvent | undefined;
 						dragStartX = source?.clientX ?? 0;
@@ -652,17 +856,18 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 					})
 					.on('drag', (event, d) => {
 						const source = event.sourceEvent as PointerEvent | undefined;
-						if (
-							source &&
-							Math.hypot(source.clientX - dragStartX, source.clientY - dragStartY) > 5
-						) {
+						if (!dragMoved) {
+							// Plain clicks shouldn't disturb the layout.
+							if (source && Math.hypot(source.clientX - dragStartX, source.clientY - dragStartY) <= 5) return;
 							dragMoved = true;
+							autoFit = false;
+							simulation.alphaTarget(0.1).restart();
 						}
 						d.fx = event.x;
 						d.fy = event.y;
 					})
-					.on('end', (event, d) => {
-						if (!event.active) simulation.alphaTarget(0);
+					.on('end', (_, d) => {
+						simulation.alphaTarget(0);
 						d.fx = null;
 						d.fy = null;
 					}) as never
@@ -687,6 +892,12 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			.attr('dur', '2.4s')
 			.attr('repeatCount', 'indefinite');
 
+		// Invisible, larger hit area: nodes get small when zoomed out.
+		nodeElements
+			.append('circle')
+			.attr('r', (d) => d.val + 5)
+			.attr('fill', 'transparent');
+
 		// Node Circles
 		nodeElements
 			.append('circle')
@@ -695,85 +906,204 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 			.attr('stroke', '#ffffff')
 			.attr('stroke-width', 1.5);
 
-		// Labels - the compact article subgraph only reveals them on hover so
-		// overlapping names don't clutter the sidebar.
-		const labels = nodeElements
-			.append('text')
-			.text((d) => d.name)
-			.attr('x', (d) => d.val + 6)
-			.attr('y', 4)
-			.attr('font-size', isSubGraph ? '10px' : '12px')
-			.attr('font-weight', (d) => (d.type === 'article' ? '600' : '400'))
-			.attr('fill', 'currentColor')
-			.attr('class', 'text-[var(--text-main)] pointer-events-none select-none')
-			.attr('opacity', isSubGraph ? 0 : 1);
+		// Labels get their own layer so no node covers them.
+		const labelGroups = g
+			.append('g')
+			.selectAll<SVGGElement, NodeDatum>('g')
+			.data(nodes)
+			.enter()
+			.append('g')
+			.attr('class', 'pointer-events-none');
+		appendLabels(labelGroups as never);
 
-		// Hover highlighting: light up the hovered node, its direct neighbours and
-		// the connecting edges while fading everything else. The focused article
+		let k = 1;
+		// Labels keep a constant size on screen and nodes grow slower than the
+		// gaps between them, so zooming in makes room for more labels.
+		const updateLabels = () => {
+			const nodeScale = Math.sqrt(k);
+			const hl = currentHighlight();
+			const boxes = labelOrder(hl).map((d): LabelBox => {
+				const { width: w, height: h } = labelInfo.get(d.id)!;
+				return {
+					id: d.id,
+					left: (d.x ?? 0) * k - w / 2 - 4,
+					top: (d.y ?? 0) * k + d.val * nodeScale + LABEL_GAP,
+					width: w + 8,
+					height: h + 2,
+					// Landmarks stay labelled even in a crowd.
+					overNodes:
+						d.type === 'category' ||
+						d.id === selectedId ||
+						(d.type === 'tag' && (fullAdjacency.get(d.id)?.size ?? 0) >= 10),
+				};
+			});
+			// With a highlight on, the other nodes are faded and can be covered.
+			const obstacles = hl
+				? []
+				: nodes.map((d): LabelBox => {
+						const r = d.val * nodeScale;
+						return { id: d.id, left: (d.x ?? 0) * k - r, top: (d.y ?? 0) * k - r, width: r * 2, height: r * 2 };
+					});
+			const shown = placeLabels(boxes, obstacles);
+			labelGroups
+				.attr('display', (d) => (shown.has(d.id) ? null : 'none'))
+				.filter((d) => shown.has(d.id))
+				.attr(
+					'transform',
+					(d) => `translate(${d.x ?? 0},${(d.y ?? 0) + (d.val * nodeScale + LABEL_GAP) / k}) scale(${1 / k})`
+				);
+		};
+		const updateNodes = () => {
+			const scale = 1 / Math.sqrt(k);
+			nodeElements.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0}) scale(${scale})`);
+		};
+
+		// Light up the hovered node (or the search matches), direct neighbours and
+		// connecting edges while fading everything else. The focused article
 		// always stays lit so the reader keeps their bearings.
-		const applyHover = (hoveredId: string | null) => {
-			const neighborIds = hoveredId ? adjacency.get(hoveredId) : undefined;
+		const applyHighlight = () => {
+			const hl = currentHighlight();
 			nodeElements.attr('opacity', (d) => {
-				if (!hoveredId) return 1;
-				if (d.id === hoveredId || d.id === focus || neighborIds?.has(d.id)) return 1;
-				return 0.12;
+				if (!hl || hl.primary.has(d.id) || d.id === focus) return 1;
+				if (hl.related.has(d.id)) return hoveredId ? 1 : 0.55;
+				return 0.1;
 			});
 			// Connected edges take the hovered node's colour, thicken and solidify
 			// (tag dashes included) and are raised above the faded edges.
 			const hovered = hoveredId ? nodes.find((n) => n.id === hoveredId) : undefined;
-			const highlightColor = hovered ? getNodeColor(hovered) : borderColor;
-			const touches = (d: unknown) => {
-				const l = d as { source: unknown; target: unknown };
-				return !!hoveredId && (endId(l.source) === hoveredId || endId(l.target) === hoveredId);
-			};
+			const highlightColor = hovered ? getNodeColor(hovered) : primaryColor;
+			const touches = (d: { source: unknown; target: unknown }) =>
+				!!hl && (hl.primary.has(endId(d.source)) || hl.primary.has(endId(d.target)));
 			const baseWidth = (d: GraphLinkJSON) => (d.type === 'explicit-link' ? 2 : 1);
 			linkElements
-				.attr('stroke', (d) => (touches(d) ? highlightColor : borderColor))
-				.attr('stroke-opacity', (d) => (!hoveredId ? 0.5 : touches(d) ? 1 : 0.04))
-				.attr('stroke-width', (d) => (touches(d) ? baseWidth(d) + 1.5 : baseWidth(d)))
+				.attr('stroke', (d) => (touches(d) ? highlightColor : mutedColor))
+				.attr('stroke-opacity', (d) => (!hl ? 0.3 : touches(d) ? (hoveredId ? 1 : 0.5) : 0.06))
+				.attr('stroke-width', (d) => baseWidth(d) + (hoveredId && touches(d) ? 1 : 0))
 				.attr('stroke-dasharray', (d) => (d.type === 'tag' && !touches(d) ? '3,3' : 'none'));
-			if (hoveredId) linkElements.filter(touches).raise();
-			if (isSubGraph) {
-				labels.attr('opacity', (d) =>
-					hoveredId && (d.id === hoveredId || neighborIds?.has(d.id)) ? 1 : 0
-				);
-			}
+			if (hl) linkElements.filter(touches).raise();
+			updateLabels();
+		};
+
+		// Zoom behavior
+		const zoom = d3
+			.zoom<SVGSVGElement, unknown>()
+			.scaleExtent([0.1, 5])
+			.on('zoom', (event) => {
+				if (event.sourceEvent) {
+					autoFit = false;
+					viewsRef.current.set(sceneKey, event.transform);
+				}
+				g.attr('transform', event.transform);
+				// Panning moves everything together; only a new scale changes fit.
+				if (event.transform.k !== k) {
+					k = event.transform.k;
+					updateNodes();
+					updateLabels();
+				}
+			});
+		svg.call(zoom as never);
+
+		const fitTransform = (ids?: Set<string>) => {
+			const shown = ids ? nodes.filter((n) => ids.has(n.id)) : nodes;
+			const [x0 = 0, x1 = 0] = d3.extent(shown, (n) => n.x ?? 0);
+			const [y0 = 0, y1 = 0] = d3.extent(shown, (n) => n.y ?? 0);
+			const w = containerRef.current?.clientWidth || width;
+			const h = containerRef.current?.clientHeight || height;
+			// Clear the toolbar above, and leave room for labels at the edges.
+			const side = isSubGraph ? 24 : Math.min(70, w * 0.12);
+			const top = isSubGraph ? 24 : (toolbarRef.current?.offsetHeight ?? 60) + 40;
+			// Keep an isolated neighbourhood clear of its details panel.
+			const panelBeside = !!selectedId && w >= 800;
+			const left = panelBeside ? 320 : side;
+			const bottom = isSubGraph ? 24 : selectedId && !panelBeside ? 190 : 50;
+			const scale = Math.max(
+				0.1,
+				Math.min(
+					isSubGraph ? 1 : 1.4,
+					(w - left - side) / Math.max(x1 - x0, 1),
+					(h - top - bottom) / Math.max(y1 - y0, 1)
+				)
+			);
+			return d3.zoomIdentity
+				.translate(left + (w - left - side) / 2, top + (h - top - bottom) / 2)
+				.scale(scale)
+				.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
 		};
 
 		// Event Listeners
 		nodeElements
 			.on('mouseenter', (_, d) => {
+				hoveredId = d.id;
 				setHoveredNode(d);
-				applyHover(d.id);
+				applyHighlight();
 			})
 			.on('mouseleave', () => {
+				hoveredId = null;
 				setHoveredNode(null);
-				applyHover(null);
+				applyHighlight();
 			})
 			.on('click', (_, d) => {
 				if (dragMoved) {
 					dragMoved = false;
 					return;
 				}
-				if (d.url) window.location.assign(d.url);
+				activate(d);
 			});
 
-		// Simulation Ticks
-		simulation.on('tick', () => {
+		const draw = () => {
 			linkElements
 				.attr('x1', (d) => (d.source as NodeDatum).x ?? 0)
 				.attr('y1', (d) => (d.source as NodeDatum).y ?? 0)
 				.attr('x2', (d) => (d.target as NodeDatum).x ?? 0)
 				.attr('y2', (d) => (d.target as NodeDatum).y ?? 0);
+			if (autoFit) svg.call(zoom.transform as never, fitTransform());
+			updateNodes();
+			updateLabels();
+			if (!isSubGraph && !selectedId) {
+				for (const n of nodes) positionsRef.current.set(n.id, { x: n.x ?? 0, y: n.y ?? 0 });
+			}
+		};
 
-			nodeElements.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
-		});
+		sceneRef.current = {
+			refresh: applyHighlight,
+			fit: (ids) => {
+				autoFit = false;
+				const target = fitTransform(ids);
+				if (ids) viewsRef.current.set(sceneKey, target);
+				else viewsRef.current.delete(sceneKey);
+				const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+				svg
+					.transition()
+					.duration(reduceMotion ? 0 : 400)
+					.call(zoom.transform as never, target);
+			},
+		};
+
+		// Settle most of the layout before the first paint, within a time budget,
+		// so the graph doesn't open on a scramble. Any remainder animates in.
+		const deadline = performance.now() + 400;
+		while (simulation.alpha() > simulation.alphaMin() && performance.now() < deadline) simulation.tick();
+
+		const savedView = viewsRef.current.get(sceneKey);
+		svg.call(zoom.transform as never, savedView ?? fitTransform());
+		applyHighlight();
+		draw();
+		simulation.on('tick', draw);
+		if (simulation.alpha() > simulation.alphaMin()) simulation.restart();
 
 		return () => {
 			simulation.stop();
+			svg.interrupt();
+			sceneRef.current = null;
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [nodes, links, focus, isSubGraph, themeTick, sphereMode]);
+
+	// Declared after the render effect so it always reaches the current scene.
+	useEffect(() => {
+		searchHighlightRef.current = search;
+		sceneRef.current?.refresh();
+	}, [search]);
 
 	return (
 		<div
@@ -784,34 +1114,69 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 		>
 			{/* Control Overlay Bar */}
 			{!isSubGraph && (
-				<div className="absolute top-4 left-4 right-4 z-10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3 p-3 rounded-lg bg-[var(--bg-surface)]/85 backdrop-blur-md border border-[var(--border)] text-xs">
+				<div ref={toolbarRef} className="absolute top-4 left-4 right-4 z-10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3 p-3 rounded-lg bg-[var(--bg-surface)]/85 backdrop-blur-md border border-[var(--border)] text-xs">
 					<div className="flex items-center gap-2 flex-1 min-w-[220px]">
 						<Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
 						<input
 							type="text"
 							placeholder="Search graph nodes..."
 							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
+							onChange={(e) => {
+								if (selectedId) select(null);
+								setSearchQuery(e.target.value);
+							}}
+							onKeyDown={(e) => {
+								if (e.key === 'Escape') setSearchQuery('');
+								if (e.key === 'Enter' && search) {
+									const ids = search.primary.size > 0 ? search.primary : search.related;
+									if (ids.size > 0) sceneRef.current?.fit(ids);
+								}
+							}}
+							aria-label="Search graph nodes"
+							title="Press Enter to zoom to the matches"
 							className="w-full px-2 py-1 rounded-md bg-[var(--bg-sidebar)] border border-[var(--border)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)] text-xs"
 						/>
+						{search && (
+							<span role="status" className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">
+								{search.primary.size} {search.primary.size === 1 ? 'match' : 'matches'}
+								{search.related.size > 0 && `, ${search.related.size} related`}
+							</span>
+						)}
 					</div>
 
 					{/* Stacked as one row of its own below sm, inline via contents at sm+ */}
-					<div className="flex items-center justify-between gap-2 sm:contents">
+					<div className="flex flex-wrap items-center justify-between gap-2 sm:contents">
 						{/* Show / Hide Node Types */}
 						<div className="flex items-center gap-1 bg-[var(--bg-sidebar)]/60 p-1 rounded-md">
 							<TypeToggle
 								label="categories"
 								dotColor="var(--accent)"
 								checked={showCategories}
-								onChange={setShowCategories}
+								onChange={(value) => {
+									select(null);
+									setShowCategories(value);
+								}}
 							/>
 							<TypeToggle
 								label="tags"
 								dotColor="var(--secondary)"
 								checked={showTags}
-								onChange={setShowTags}
+								onChange={(value) => {
+									select(null);
+									setShowTags(value);
+								}}
 							/>
+							{showTags && singleTagCount > 0 && (
+								<TypeToggle
+									label="single-use tags"
+									dotColor="var(--secondary)"
+									checked={showSingleTags}
+									onChange={(value) => {
+										select(null);
+										setShowSingleTags(value);
+									}}
+								/>
+							)}
 						</div>
 
 						<div
@@ -844,8 +1209,17 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 
 						<div className="flex items-center gap-2 text-[var(--text-muted)] text-xs">
 							<span>{nodes.length} Nodes</span>
-							<span>•</span>
-							<span>{links.length} Edges</span>
+							<span className="hidden sm:inline">•</span>
+							<span className="hidden sm:inline">{links.length} Edges</span>
+							<button
+								type="button"
+								onClick={() => sceneRef.current?.fit()}
+								aria-label="Fit graph to view"
+								title="Fit graph to view"
+								className="p-1 rounded-md hover:text-[var(--text-main)] hover:bg-[var(--bg-sidebar)] transition-colors"
+							>
+								<Maximize className="w-3.5 h-3.5" />
+							</button>
 						</div>
 					</div>
 				</div>
@@ -863,35 +1237,37 @@ export default function GraphBrowser({ graph, focus, isSubGraph = false }: Graph
 				</div>
 			)}
 
-			{/* Hover Info Tooltip */}
-			{hoveredNode && !isSubGraph && (
-				<div className="absolute bottom-4 left-4 z-10 p-3 rounded-lg bg-[var(--bg-surface)]/95 border border-[var(--border)] backdrop-blur-md text-xs pointer-events-none space-y-1 animate-in fade-in">
-					<p className="font-semibold text-[var(--text-main)] flex items-center gap-1.5">
-						<span
-							className="w-2.5 h-2.5 rounded-full"
-							style={{
-								backgroundColor:
-									hoveredNode.type === 'article'
-										? 'var(--primary)'
-										: hoveredNode.type === 'category'
-											? 'var(--accent)'
-											: 'var(--secondary)',
-							}}
-						/>
-						{hoveredNode.name}
-					</p>
-					<p className="text-[var(--text-muted)] capitalize">Type: {hoveredNode.type}</p>
-					{hoveredNode.collection && (
-						<p className="text-[var(--text-muted)]">Collection: {hoveredNode.collection}</p>
+			{/* Details: the isolated node (with actions) and whatever is hovered */}
+			{!isSubGraph && (hoveredNode || selectedNode) && (
+				<div className="absolute bottom-4 left-4 right-4 z-10 flex flex-col items-start gap-2 text-xs pointer-events-none">
+					{hoveredNode && hoveredNode.id !== selectedId && (
+						<div className="max-w-sm p-3 rounded-lg bg-[var(--bg-surface)]/95 border border-[var(--border)] backdrop-blur-md space-y-1">
+							<NodeSummary node={hoveredNode} connections={degreeOf(hoveredNode.id)} isFocus={hoveredNode.id === focus} />
+						</div>
 					)}
-					<p className="text-[var(--text-muted)]">
-						{neighborsMap.get(hoveredNode.id)?.size ?? 0} direct{' '}
-						{(neighborsMap.get(hoveredNode.id)?.size ?? 0) === 1 ? 'connection' : 'connections'}
-					</p>
-					{hoveredNode.id === focus && (
-						<p className="font-semibold" style={{ color: FOCUS_COLOR }}>
-							Current article
-						</p>
+					{selectedNode && (
+						<div className="max-w-sm p-3 rounded-lg bg-[var(--bg-surface)]/95 border border-[var(--border)] backdrop-blur-md space-y-1 pointer-events-auto">
+							<NodeSummary node={selectedNode} connections={degreeOf(selectedNode.id)} isFocus={selectedNode.id === focus} />
+							<div className="flex items-center gap-2 pt-2">
+								{selectedNode.url && (
+									<a
+										href={selectedNode.url}
+										className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--primary)] font-medium text-[var(--primary)] hover:bg-[var(--bg-sidebar)] transition-colors"
+									>
+										Open {selectedNode.type}
+										<ArrowRight className="w-3.5 h-3.5" />
+									</a>
+								)}
+								<button
+									type="button"
+									onClick={() => select(null)}
+									className="flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-sidebar)] transition-colors"
+								>
+									<X className="w-3.5 h-3.5" />
+									Show full graph
+								</button>
+							</div>
+						</div>
 					)}
 				</div>
 			)}
