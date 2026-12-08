@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import { COLLECTIONS } from './collections';
 import { calculateReadingTime, type ArticleMeta } from './articles';
+import { getPages } from './pages';
 import { resolveEntryTitle } from './title';
 
 export type ArticleCollectionId = string;
@@ -18,13 +19,14 @@ export function getSearchDocs(): Promise<SearchDoc[]> {
 		const groups = await Promise.all(
 			COLLECTION_IDS.map((id) => (getCollection as any)(id, ({ data }: any) => !data.draft))
 		);
-		return groups.flat().map((entry) => {
+		const pages = (await getPages()).filter(({ data }) => data.search !== false);
+		const toDoc = (entry: any, url: string, collection: string): SearchDoc => {
 			const body = (entry.body ?? '').toLowerCase();
 			const title = resolveEntryTitle(entry);
 			return {
 				slug: entry.id,
-				url: `/${entry.collection}/${entry.id}`,
-				collection: entry.collection,
+				url,
+				collection,
 				title,
 				category: entry.data.category,
 				tags: entry.data.tags ?? [],
@@ -35,7 +37,7 @@ export function getSearchDocs(): Promise<SearchDoc[]> {
 				text: [
 					title,
 					entry.data.category ?? '',
-					entry.collection,
+					collection,
 					entry.data.date?.toISOString().slice(0, 10) ?? '',
 					(entry.data.tags ?? []).join(' '),
 					body,
@@ -43,7 +45,11 @@ export function getSearchDocs(): Promise<SearchDoc[]> {
 					.join(' ')
 					.toLowerCase(),
 			};
-		});
+		};
+		return [
+			...groups.flat().map((entry) => toDoc(entry, `/${entry.collection}/${entry.id}`, entry.collection)),
+			...pages.map((page) => toDoc(page, `/${page.id}`, 'page')),
+		];
 	})();
 	return cache;
 }

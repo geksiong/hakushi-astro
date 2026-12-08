@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 import { COLLECTIONS } from './collections';
+import { getPagePaths } from './pages';
 import { resolveEntryTitle } from './title';
 import { mainImageSrc } from './main-image';
 
@@ -112,8 +113,9 @@ let backlinkCache: Promise<Map<string, Backlink[]>> | undefined;
  */
 export function getBacklinkMap(): Promise<Map<string, Backlink[]>> {
 	backlinkCache ??= (async () => {
-		const [index, groups] = await Promise.all([
+		const [index, pagePaths, groups] = await Promise.all([
 			getArticleIndex(),
+			getPagePaths(),
 			Promise.all(COLLECTION_IDS.map((id) => (getCollection as any)(id, ({ data }: any) => !data.draft))),
 		]);
 		const map = new Map<string, Backlink[]>();
@@ -124,7 +126,7 @@ export function getBacklinkMap(): Promise<Map<string, Backlink[]>> {
 				const seen = new Set<string>();
 				for (const match of doc.body.matchAll(WIKILINK)) {
 					const target = normalizeTarget(match[1]);
-					if (!target || seen.has(target)) continue;
+					if (!target || seen.has(target) || pagePaths.has(target)) continue;
 					seen.add(target);
 
 					const resolved = resolveArticleRef(index, target);

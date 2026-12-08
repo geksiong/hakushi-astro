@@ -1,0 +1,15 @@
+---
+import config from 'virtual:hakushi/config';
+import MarkdownPage from '../components/MarkdownPage.astro';
+import { getPages } from '../lib/pages';
+
+export async function getStaticPaths() {
+	// The built-in /about route renders pages/about.md itself.
+	const pages = (await getPages()).filter(({ id }) => !(config.aboutRoute && id === 'about'));
+	return pages.map((page) => ({ params: { page: page.id }, props: { entry: page } }));
+}
+
+const { entry } = Astro.props;
+---
+
+<MarkdownPage entry={entry} />

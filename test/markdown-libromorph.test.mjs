@@ -198,6 +198,26 @@ test('Markdown links use an external loader folder without repeating base in int
 	assert.match(code, /href="\/posts\/next"/);
 });
 
+test('Markdown links to standalone pages point at the site root', async () => {
+	const root = mkdtempSync(join(tmpdir(), 'hakushi-page-links-'));
+	const docs = join(root, 'docs');
+	const pages = join(root, 'pages');
+	mkdirSync(docs);
+	mkdirSync(join(pages, 'team'), { recursive: true });
+	writeFileSync(join(docs, 'setup.md'), '# Setup');
+	writeFileSync(join(pages, 'contact.md'), '# Contact');
+	writeFileSync(join(pages, 'team', 'index.md'), '# Team');
+	const links = await createMarkdownProcessor({
+		remarkPlugins: [[remarkMdLinks, { collections: [{ id: 'docs', dir: docs }, { id: 'pages', path: '', dir: pages }] }]],
+		syntaxHighlight: false,
+	});
+	const fromDocs = await links.render('[a](../pages/contact.md#email) [b](../pages/team/index.md)', { fileURL: new URL(`file://${join(docs, 'setup.md')}`) });
+	assert.match(fromDocs.code, /href="\/contact#email"/);
+	assert.match(fromDocs.code, /href="\/team"/);
+	const fromPage = await links.render('[a](../docs/setup.md)', { fileURL: new URL(`file://${join(pages, 'contact.md')}`) });
+	assert.match(fromPage.code, /href="\/docs\/setup"/);
+});
+
 test('hint and solution blocks become collapsed reveals, also inside list items', async () => {
 	const { code } = await processor.render(`::: hint
 Save \`next\` first.

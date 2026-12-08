@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 import { basename, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DEFAULT_COLLECTIONS } from './src/integration/defaults.mjs';
 import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
 import { firstMarkdownImage } from './src/lib/first-markdown-image.mjs';
@@ -70,6 +70,37 @@ export function hakushiLoader({ base, pattern = '**/*.md', folderCategories = tr
 	};
 }
 
+/** Frontmatter for standalone pages: Hakushi's fields plus `search: false` to leave a page out of search. */
+export function hakushiPageSchema({ extend = {}, image } = {}) {
+	return hakushiSchema({ image, extend: { search: z.boolean().default(true), ...extend } });
+}
+
+/**
+ * Loader for the optional `pages` collection. Sites without pages shouldn't see
+ * warnings about it, so a missing folder is accepted, and an empty collection
+ * holds one draft placeholder (Astro warns on every read of an empty one).
+ */
+function pagesLoader(options) {
+	const loader = hakushiLoader({ ...options, folderCategories: false });
+	return {
+		...loader,
+		load: async (context) => {
+			let logger = context.logger;
+			let loading = true;
+			if (!existsSync(new URL(options.base, context.config.root))) {
+				logger = Object.create(context.logger, {
+					warn: { value: (message) => { if (!loading) context.logger.warn(message); } },
+				});
+			}
+			await loader.load({ ...context, logger });
+			loading = false;
+			if (context.store.keys().length === 0) {
+				context.store.set({ id: '__hakushi-no-pages', data: { tags: [], draft: true, search: false } });
+			}
+		},
+	};
+}
+
 /** Whether a note is a draft: frontmatter `draft` wins, then `published`, then the collection default. */
 function resolveDraft({ draft, published }, autoPublish) {
 	if (typeof draft === 'boolean') return draft;
@@ -103,11 +134,13 @@ function filenameDate(filePath) {
  * its own. Collections with `type: 'dated'` take missing dates from their
  * filenames unless they set `filenameDates: false`. `autoPublish` (default
  * `true`) decides whether notes whose frontmatter sets neither `draft` nor
- * `published` are published; a collection may set its own. Individual definitions
+ * `published` are published; a collection may set its own. Standalone pages load
+ * from `${base}/pages` into a `pages` collection; `pages` changes its `base`,
+ * `pattern`, `autoPublish` or `schema`, and `pages: false` leaves it out. Individual definitions
  * can be replaced by spreading this result in `src/content.config.ts`.
  */
-export function createHakushiCollections({ base = './src/content', schema = ({ image }) => hakushiSchema({ image }), collections = DEFAULT_COLLECTIONS, folderCategories = true, autoPublish = true } = {}) {
-	return Object.fromEntries(collections.map(({ id, type, base: folder, pattern, folderCategories: own, filenameDates, autoPublish: ownAutoPublish }) => [
+export function createHakushiCollections({ base = './src/content', schema = ({ image }) => hakushiSchema({ image }), collections = DEFAULT_COLLECTIONS, folderCategories = true, autoPublish = true, pages = {} } = {}) {
+	const definitions = Object.fromEntries(collections.map(({ id, type, base: folder, pattern, folderCategories: own, filenameDates, autoPublish: ownAutoPublish }) => [
 		id,
 		defineCollection({
 			loader: hakushiLoader({
@@ -120,4 +153,15 @@ export function createHakushiCollections({ base = './src/content', schema = ({ i
 			schema,
 		}),
 	]));
+	if (pages !== false && !definitions.pages) {
+		definitions.pages = defineCollection({
+			loader: pagesLoader({
+				base: pages.base ?? `${base}/pages`,
+				...(pages.pattern ? { pattern: pages.pattern } : {}),
+				autoPublish: pages.autoPublish ?? autoPublish,
+			}),
+			schema: pages.schema ?? (({ image }) => hakushiPageSchema({ image })),
+		});
+	}
+	return definitions;
 }

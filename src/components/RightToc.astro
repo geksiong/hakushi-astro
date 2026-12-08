@@ -5,8 +5,9 @@ import type { GraphJSON } from '../lib/graph-data';
 
 interface Props {
 	headings: { depth: number; text: string; slug: string }[];
-	slug: string;
-	subgraph: GraphJSON;
+	slug?: string;
+	/** Omitted on standalone pages, which aren't in the knowledge graph. */
+	subgraph?: GraphJSON;
 }
 
 const { headings = [], slug, subgraph } = Astro.props;
@@ -41,22 +42,24 @@ const toc = headings.filter((h) => h.depth <= 4);
 	}
 
 	<!-- Article Local Knowledge Graph Subset -->
-	<div class="space-y-2">
-		<button
-			id="toggle-local-graph"
-			type="button"
-			aria-expanded="true"
-			aria-controls="local-graph-body"
-			class="w-full flex items-center justify-between text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-		>
-			Graph
-			<ChevronDown class="w-3.5 h-3.5 transition-transform" />
-		</button>
+	{subgraph && slug && (
+		<div class="space-y-2">
+			<button
+				id="toggle-local-graph"
+				type="button"
+				aria-expanded="true"
+				aria-controls="local-graph-body"
+				class="w-full flex items-center justify-between text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+			>
+				Graph
+				<ChevronDown class="w-3.5 h-3.5 transition-transform" />
+			</button>
 
-		<div id="local-graph-body">
-			<GraphBrowser client:idle graph={subgraph} focus={slug} isSubGraph />
+			<div id="local-graph-body">
+				<GraphBrowser client:idle graph={subgraph} focus={slug} isSubGraph />
+			</div>
 		</div>
-	</div>
+	)}
 </aside>
 
 <script>

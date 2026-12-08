@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import { getArticleIndex, resolveArticleRef } from '../lib/articles';
+import { getPages } from '../lib/pages';
 import { ArticlePage } from 'virtual:hakushi/components';
 
 export async function getStaticPaths() {
@@ -10,16 +11,21 @@ export async function getStaticPaths() {
 	const groups = await Promise.all(config.collections.map(({ id }) => (getCollection as any)(id, ({ data }: any) => !data.draft)));
 	const entries = groups.flat();
 	const index = await getArticleIndex();
+	// Standalone pages own their path, so no alias may claim it.
+	const pages = await getPages();
+	const pagePaths = new Set(pages.map(({ id }) => id.toLowerCase()));
 	const aliases = new Map<string, any>();
 	const collectionIds = new Set(config.collections.map(({ id }: any) => id.toLowerCase()));
-	const claim = (alias: string, entry: any) => alias && !collectionIds.has(alias) && !aliases.has(alias) && aliases.set(alias, entry);
+	const claim = (alias: string, entry: any) => alias && !collectionIds.has(alias) && !pagePaths.has(alias) && !aliases.has(alias) && aliases.set(alias, entry);
 
-	for (const entry of entries) {
-		for (const match of (entry.body ?? '').matchAll(wikilink)) {
+	for (const source of [...entries, ...pages]) {
+		for (const match of (source.body ?? '').matchAll(wikilink)) {
 			const target = normalize(match[1]);
 			const resolved = resolveArticleRef(index, target);
 			if (resolved) claim(target, entries.find((candidate: any) => candidate.id === resolved.slug));
 		}
+	}
+	for (const entry of entries) {
 		claim(entry.id.toLowerCase(), entry);
 		claim(entry.id.toLowerCase().split('/').pop() ?? '', entry);
 	}

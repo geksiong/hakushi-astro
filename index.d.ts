@@ -236,8 +236,8 @@ export interface HakushiOptions {
 	notFound?: HakushiNotFound;
 	theme?: HakushiThemeOptions;
 	customCss?: (string | URL)[];
-	components?: Partial<Record<'BaseLayout' | 'Header' | 'ArticlePage' | 'AboutPage' | 'ReaderShell' | 'ArticleView' | 'CollectionPage' | 'Footer', string | URL>>;
-	routes?: Partial<Record<'home' | 'articles' | 'collections' | 'aliases' | 'graph' | 'tags' | 'terms' | 'categories' | 'about' | 'notFound', boolean>>;
+	components?: Partial<Record<'BaseLayout' | 'Header' | 'ArticlePage' | 'AboutPage' | 'PageView' | 'ReaderShell' | 'ArticleView' | 'CollectionPage' | 'Footer', string | URL>>;
+	routes?: Partial<Record<'home' | 'articles' | 'collections' | 'aliases' | 'graph' | 'tags' | 'terms' | 'categories' | 'about' | 'pages' | 'notFound', boolean>>;
 	/** Mermaid diagram themes and configuration. */
 	mermaid?: HakushiMermaidOptions;
 	/** ABC score playback. */
@@ -271,6 +271,10 @@ export interface HakushiResolvedConfig {
 	defaultCollection: string;
 	collections: HakushiResolvedCollection[];
 	about: Required<HakushiAbout>;
+	/** Whether Markdown files in the `pages` collection are served as standalone pages. */
+	pages: boolean;
+	/** Whether Hakushi provides `/about`. */
+	aboutRoute: boolean;
 	sidebarLinks: HakushiResolvedSidebarLink[];
 	headerLinks: HakushiResolvedHeaderLink[];
 	articlesPerPage: number;
@@ -310,6 +314,7 @@ declare module 'virtual:hakushi/components' {
 	export const Header: any;
 	export const ArticlePage: any;
 	export const AboutPage: any;
+	export const PageView: any;
 	export const ReaderShell: any;
 	export const ArticleView: any;
 	export const CollectionPage: any;

@@ -18,6 +18,7 @@ declare module 'virtual:hakushi/components' {
 	export const BaseLayout: any;
 	export const Header: any;
 	export const ArticlePage: any;
+	export const PageView: any;
 	export const ReaderShell: any;
 	export const ArticleView: any;
 	export const Footer: any;

@@ -6,6 +6,7 @@
 import { getCollection } from 'astro:content';
 import { COLLECTIONS } from '../lib/collections';
 import { getArticleIndex, resolveArticleRef } from '../lib/articles';
+import { getPages } from '../lib/pages';
 import ArticlePage from '../components/ArticlePage.astro';
 
 export async function getStaticPaths() {
@@ -25,10 +26,13 @@ export async function getStaticPaths() {
 	const index = await getArticleIndex();
 
 	const collectionIds = new Set(IDS.map((id) => id.toLowerCase()));
+	// Standalone pages own their path, so no alias may claim it.
+	const pages = await getPages();
+	const pagePaths = new Set(pages.map(({ id }) => id.toLowerCase()));
 	const byAlias = new Map<string, any>();
 
 	const claim = (alias: string, entry: any) => {
-		if (alias && !collectionIds.has(alias) && !byAlias.has(alias)) byAlias.set(alias, entry);
+		if (alias && !collectionIds.has(alias) && !pagePaths.has(alias) && !byAlias.has(alias)) byAlias.set(alias, entry);
 	};
 
 	const findBySlug = (slug: string): any | undefined =>
@@ -44,6 +48,15 @@ export async function getStaticPaths() {
 			const resolvedEntry =
 				resolved.slug === entry.id ? entry : (findBySlug(resolved.slug) ?? entry);
 			claim(target.toLowerCase(), resolvedEntry);
+		}
+	}
+
+	for (const page of pages) {
+		for (const match of (page.body ?? '').matchAll(WIKILINK)) {
+			const target = normalizeTarget(match[1]);
+			const resolved = resolveArticleRef(index, target);
+			const entry = resolved && findBySlug(resolved.slug);
+			if (entry) claim(target, entry);
 		}
 	}
 

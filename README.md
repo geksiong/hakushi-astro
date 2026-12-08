@@ -45,7 +45,7 @@ tags: [guide]
 Link to another note with [[another-note]].
 ```
 
-Run `npm run dev`. Hakushi creates `/`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`.
+Run `npm run dev`. Hakushi creates `/`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`. Markdown files in `src/content/pages` become [standalone pages](#standalone-pages).
 
 ## Frontmatter and schema
 
@@ -94,6 +94,45 @@ export const collections = createHakushiCollections({
 The package also exports `hakushiLoader({ base, pattern })` for defining an individual collection.
 
 When frontmatter has no `title`, the article's first level-1 heading (`# Title`) is used instead — in the article header, sidebar and collection listings, search, backlinks, and the knowledge graph. That heading is then removed from the rendered article body (including the table of contents) so it isn't shown twice. Articles with a frontmatter `title` render their body unchanged. Without either, the entry id is shown.
+
+## Standalone pages
+
+For a page that doesn't belong to a collection, such as a contact or privacy page, add a Markdown file to `src/content/pages`. Its path below that folder is its URL: `contact.md` is served at `/contact` and `team/alice.md` at `/team/alice`.
+
+```md
+---
+title: Contact
+summary: How to reach us.
+---
+
+Write to [hello@example.com](mailto:hello@example.com), or read [[getting-started]] first.
+```
+
+No configuration is needed if `src/content.config.ts` uses `createHakushiCollections()`. Pages aren't added to the navigation automatically; link to them with `sidebarLinks`, `headerLinks`, or the footer:
+
+```js
+sidebarLinks: [
+  { label: 'About', href: '/about', iconName: 'Info' },
+  { label: 'Contact', href: '/contact', iconName: 'Mail' },
+]
+```
+
+- All [Markdown features](#markdown-features) work. Link to a page with `[[contact]]` or a relative `.md` link.
+- `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, and `author` are accepted but not shown.
+- Pages are included in search; set `search: false` in a page's frontmatter to leave it out. They don't appear in collection listings, tags, the term index, backlinks, or the knowledge graph.
+- `about.md` replaces the built-in About page, including its collection overview.
+- A page wins over an article's short alias: with `pages/contact.md`, `/contact` and `[[contact]]` open the page, and an article `docs/contact.md` stays at `/docs/contact`.
+- A page can't use a path that belongs to a collection or a built-in route (`index`, `404`, `graph`, `tags`, `terms`, `categories/…`). It is skipped with a build warning. A file in your project's `src/pages` with the same path also takes precedence.
+
+Change the folder, pattern, publishing default, or schema in the loader. The top-level `schema` applies to articles only; extend `hakushiPageSchema` for pages:
+
+```ts
+export const collections = createHakushiCollections({
+  pages: { base: './content/site-pages', autoPublish: false },
+});
+```
+
+To turn pages off, set `pages: false` there and `routes: { pages: false }` in the integration. If you configure a collection with the ID `pages`, it stays an ordinary collection and standalone pages are off.
 
 ## Configuration
 
@@ -145,7 +184,7 @@ hakushi({
 })
 ```
 
-`sidebarLinks` are listed as plain text links at the bottom of the sidebar (desktop and mobile drawer), below the collection tree and the Knowledge Graph and Tags links. Each entry needs a `label` and an `href`; `iconName`, `description`, and `external` are optional. `external` defaults to `true` for absolute URLs, which open in a new tab. `headerLinks` use the same entry shape and render as icon-only buttons on the right side of the header, before the theme picker — intended for social media and contact links. They default to none. Header link icons support `Info`, `Link`, `Globe`, `Mail`, `GitFork`, `ExternalLink`, `Home`, `Rss`, `MessageCircle`, and the collection icons, plus the brand icons `GitHub`, `LinkedIn`, `X` (alias `Twitter`), `Bluesky`, `Mastodon`, `YouTube` and `Instagram` (brand names are case-insensitive). Brand icons are drawn in the header's icon color rather than brand colors. For any other icon, set `icon` to SVG markup or the path of an `.svg` file relative to the project root; it overrides `iconName` and is inlined at build time, so use `fill="currentColor"` (or `stroke="currentColor"`) for it to follow the theme. A missing file or one without an `<svg>` stops the build with an error. The built-in `/about` route renders `about` and can be replaced with a custom `AboutPage` component (see below) or disabled with `routes: { about: false }`.
+`sidebarLinks` are listed as plain text links at the bottom of the sidebar (desktop and mobile drawer), below the collection tree and the Knowledge Graph and Tags links. Each entry needs a `label` and an `href`; `iconName`, `description`, and `external` are optional. `external` defaults to `true` for absolute URLs, which open in a new tab. `headerLinks` use the same entry shape and render as icon-only buttons on the right side of the header, before the theme picker — intended for social media and contact links. They default to none. Header link icons support `Info`, `Link`, `Globe`, `Mail`, `GitFork`, `ExternalLink`, `Home`, `Rss`, `MessageCircle`, and the collection icons, plus the brand icons `GitHub`, `LinkedIn`, `X` (alias `Twitter`), `Bluesky`, `Mastodon`, `YouTube` and `Instagram` (brand names are case-insensitive). Brand icons are drawn in the header's icon color rather than brand colors. For any other icon, set `icon` to SVG markup or the path of an `.svg` file relative to the project root; it overrides `iconName` and is inlined at build time, so use `fill="currentColor"` (or `stroke="currentColor"`) for it to follow the theme. A missing file or one without an `<svg>` stops the build with an error. The built-in `/about` route renders `about` and can be replaced with a Markdown file (see [Standalone pages](#standalone-pages)) or a custom `AboutPage` component (see below), or disabled with `routes: { about: false }`.
 
 When changing collections, give the loader the same IDs:
 
@@ -326,6 +365,7 @@ hakushi({
     Header: './src/components/DocsHeader.astro',
     ArticleView: './src/components/ArticleView.astro',
     AboutPage: './src/components/About.astro',
+    PageView: './src/components/PageView.astro',
     CollectionPage: './src/components/CollectionPage.astro',
   },
 })
@@ -337,6 +377,7 @@ hakushi({
 | `Header` | `view?: 'reader' \| 'graph'` |
 | `ArticlePage` | `entry` |
 | `AboutPage` | `about` (`title`, `description`, `content`), `collections`, `articleCount` |
+| `PageView` | `entry`, `Content`, `headings` (standalone Markdown pages) |
 | `ReaderShell` | `entry?`, `currentCollection?`, `headings?`, `subgraph?`, `isGraphPage?`, `isAboutPage?`, default slot |
 | `ArticleView` | `entry`, `Content`, `headings`, `readingTime`, `backlinks` |
 | `CollectionPage` | `collection`, `articles` |
@@ -362,7 +403,7 @@ Disable any injected route that the consuming site supplies itself:
 hakushi({ routes: { home: false, collections: false, notFound: false } })
 ```
 
-Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
+Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, `pages`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
 
 ## Markdown features
 

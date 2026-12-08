@@ -37,6 +37,7 @@ const defaultComponents = {
 	ArticlePage: new URL('./src/components/ArticlePage.astro', import.meta.url),
 	AboutPage: new URL('./src/components/AboutPage.astro', import.meta.url),
 	ReaderShell: new URL('./src/layouts/ReaderShell.astro', import.meta.url),
+	PageView: new URL('./src/components/PageView.astro', import.meta.url),
 	ArticleView: new URL('./src/components/ArticleView.astro', import.meta.url),
 	CollectionPage: new URL('./src/components/CollectionPage.astro', import.meta.url),
 	Footer: new URL('./src/components/Footer.astro', import.meta.url),
@@ -339,8 +340,11 @@ function virtualModules(options, config, root) {
 }
 
 /** Absolute content folder of each collection, as `createHakushiCollections` reads it by default. */
-function collectionDirs(options, root) {
-	return (options.collections ?? DEFAULT_COLLECTIONS).map(({ id, base }) => ({ id, dir: fileURLToPath(new URL(base ?? `./src/content/${id}`, root)) }));
+function collectionDirs(options, config, root) {
+	const dirs = (options.collections ?? DEFAULT_COLLECTIONS).map(({ id, base }) => ({ id, dir: fileURLToPath(new URL(base ?? `./src/content/${id}`, root)) }));
+	// Standalone pages are served from the site root.
+	if (config.pages) dirs.push({ id: 'pages', path: '', dir: fileURLToPath(new URL('./src/content/pages', root)) });
+	return dirs;
 }
 
 function allowLoaderContent(root) {
@@ -359,7 +363,10 @@ function allowLoaderContent(root) {
 
 function coreIntegration(options = {}) {
 	const config = normalizeOptions(options);
-	const routes = { home: true, articles: true, collections: true, aliases: true, graph: true, tags: true, terms: true, categories: true, about: true, notFound: true, ...options.routes };
+	const routes = { home: true, articles: true, collections: true, aliases: true, graph: true, tags: true, terms: true, categories: true, about: true, pages: true, notFound: true, ...options.routes };
+	// A site's own collection called `pages` stays an ordinary collection.
+	config.pages = Boolean(routes.pages) && !config.collections.some(({ id }) => id === 'pages');
+	config.aboutRoute = Boolean(routes.about);
 	return {
 		name: 'hakushi',
 		hooks: {
@@ -370,6 +377,7 @@ function coreIntegration(options = {}) {
 				add(routes.about, '/about', './src/routes/about.astro');
 				add(routes.articles, '/[collection]/[...slug]', './src/routes/article.astro');
 				add(routes.collections, '/[collection]', './src/routes/collection.astro');
+				add(config.pages, '/[...page]', './src/routes/page.astro');
 				add(routes.aliases, '/[...slug]', './src/routes/alias.astro');
 				add(routes.graph, '/graph', './src/routes/graph.astro');
 				add(routes.tags, '/tags', './src/routes/tags.astro');
@@ -381,7 +389,7 @@ function coreIntegration(options = {}) {
 				updateConfig({
 					markdown: {
 						processor: unified({
-							remarkPlugins: [remarkFirstH1Title, remarkWikilinks, [remarkMdLinks, { collections: collectionDirs(options, astroConfig.root), root: fileURLToPath(astroConfig.root) }], remarkIndexTerms, remarkLibromorphInline, remarkChords, remarkFretboards, remarkRhythmGrids, remarkCharts, [remarkAbc, { swing: config.abc.swing }], remarkMath, remarkMermaid],
+							remarkPlugins: [remarkFirstH1Title, remarkWikilinks, [remarkMdLinks, { collections: collectionDirs(options, config, astroConfig.root), root: fileURLToPath(astroConfig.root) }], remarkIndexTerms, remarkLibromorphInline, remarkChords, remarkFretboards, remarkRhythmGrids, remarkCharts, [remarkAbc, { swing: config.abc.swing }], remarkMath, remarkMermaid],
 							rehypePlugins: [rehypeMathjax, rehypeEnhancer],
 						}),
 						shikiConfig: {

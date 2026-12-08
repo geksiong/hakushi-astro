@@ -9,6 +9,10 @@ export default defineConfig({
 	integrations: [hakushi({
 		// The demo offers every built-in preset, palette, typography and layout.
 		theme: { builtIns: true },
+		sidebarLinks: [
+			{ label: 'About', href: '/about', iconName: 'Info', description: 'What this knowledge base is and how to use it.' },
+			{ label: 'Colophon', href: '/colophon', iconName: 'FileText', description: 'How this site is made.' },
+		],
 		routes: {
 			home: false,
 			articles: false,

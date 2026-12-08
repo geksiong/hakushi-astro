@@ -4,18 +4,24 @@ import { BaseLayout, Header, ReaderShell, AboutPage } from 'virtual:hakushi/comp
 import { getArticleIndex } from '../lib/articles';
 import { COLLECTIONS } from '../lib/collections';
 import { ABOUT } from '../lib/sidebar';
+import { getPages } from '../lib/pages';
+import MarkdownPage from '../components/MarkdownPage.astro';
 
+// src/content/pages/about.md replaces the configured About text.
+const page = (await getPages()).find(({ id }) => id === 'about');
 const articles = await getArticleIndex();
 const title = `${ABOUT.title} · ${config.title}`;
 ---
 
-<BaseLayout title={title} description={ABOUT.description || config.description}>
-	<Header view="reader" />
-	<ReaderShell isAboutPage>
-		<AboutPage
-			about={ABOUT}
-			collections={COLLECTIONS}
-			articleCount={articles.length}
-		/>
-	</ReaderShell>
-</BaseLayout>
+{page ? <MarkdownPage entry={page} /> : (
+	<BaseLayout title={title} description={ABOUT.description || config.description}>
+		<Header view="reader" />
+		<ReaderShell isAboutPage>
+			<AboutPage
+				about={ABOUT}
+				collections={COLLECTIONS}
+				articleCount={articles.length}
+			/>
+		</ReaderShell>
+	</BaseLayout>
+)}

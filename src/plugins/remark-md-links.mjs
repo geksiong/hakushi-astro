@@ -31,14 +31,15 @@ function entryId(dir, path) {
  * another Markdown tool keep working links on the site. Links into a folder
  * that is not a collection are left as written, with a build warning.
  *
- * @param {{ collections?: { id: string, dir: string }[], root?: string }} options
+ * @param {{ collections?: { id: string, dir: string, path?: string }[], root?: string }} options
  *   `dir` is a fallback content folder for renderers outside Hakushi's loader.
+ *   `path` is the URL prefix, `/<id>` by default and empty for standalone pages.
  */
 export default function remarkMdLinks({ collections = [], root } = {}) {
 	const collectionFor = (path) => {
 		const loaded = root ? loadedCollectionDirs(root) : new Map();
 		// The loader's actual base wins over integration defaults. Longest folder wins for nested collections.
-		const dirs = collections.map(({ id, dir }) => ({ id, dir: loaded.get(id) ?? dir }))
+		const dirs = collections.map(({ id, dir, path = `/${id}` }) => ({ path, dir: loaded.get(id) ?? dir }))
 			.sort((a, b) => b.dir.length - a.dir.length);
 		return dirs.find(({ dir }) => {
 			const rel = relative(dir, path);
@@ -67,7 +68,7 @@ export default function remarkMdLinks({ collections = [], root } = {}) {
 			}
 			if (!existsSync(target)) console.warn(`[hakushi] link to missing file ${url} in ${file.path}`);
 			const id = entryId(collection.dir, target);
-			node.url = `/${collection.id}${id ? `/${id}` : ''}${match[2] ?? ''}`;
+			node.url = `${collection.path}${id ? `/${id}` : ''}${match[2] ?? ''}`;
 		});
 	};
 }

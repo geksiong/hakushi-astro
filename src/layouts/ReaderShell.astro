@@ -43,7 +43,7 @@ const activeCollection = currentCollection ?? entry?.collection;
 	</main>
 
 	<!-- Right Table of Contents Sidebar -->
-	{headings && entry && subgraph && (
-		<RightToc headings={headings} slug={entry.id} subgraph={subgraph} />
+	{headings && ((entry && subgraph) || headings.length > 0) && (
+		<RightToc headings={headings} slug={entry?.id} subgraph={subgraph} />
 	)}
 </div>

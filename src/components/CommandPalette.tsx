@@ -151,7 +151,7 @@ export default function CommandPalette({ docs }: CommandPaletteProps) {
 					) : (
 						results.map((note, idx) => (
 							<a
-								key={note.slug}
+								key={note.url}
 								id={`palette-result-${idx}`}
 								role="option"
 								aria-selected={idx === active}

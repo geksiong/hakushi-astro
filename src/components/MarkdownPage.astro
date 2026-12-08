@@ -1,0 +1,32 @@
+---
+import config from 'virtual:hakushi/config';
+import { BaseLayout, Header, ReaderShell, PageView } from 'virtual:hakushi/components';
+import { render } from 'astro:content';
+import { resolveEntryTitle } from '../lib/title';
+
+interface Props {
+	entry: any;
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const title = `${resolveEntryTitle(entry)} · ${config.title}`;
+---
+
+<BaseLayout title={title} description={entry.data.summary ?? config.description}>
+	<Header view="reader" />
+	<ReaderShell headings={headings} isAboutPage={entry.id === 'about'}>
+		<PageView entry={entry} Content={Content} headings={headings} />
+	</ReaderShell>
+</BaseLayout>
+
+<script>
+	import '../scripts/charts.tsx';
+	import '../scripts/abc.ts';
+	import '../scripts/abc2svg.ts';
+	import '../scripts/quizzes.ts';
+	import '../scripts/fretboards.ts';
+	import '../scripts/mermaid.ts';
+	import '../scripts/lightbox.ts';
+	import '../scripts/enhancements.js';
+</script>

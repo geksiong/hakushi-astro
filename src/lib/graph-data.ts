@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 import { COLLECTIONS } from './collections';
+import { getPagePaths } from './pages';
 import { resolveEntryTitle } from './title';
 
 export interface GraphNodeJSON {
@@ -119,11 +120,14 @@ export async function getGraphData(): Promise<GraphJSON> {
 		}
 	}
 
+	const pagePaths = await getPagePaths();
 	for (const { entries } of groups) {
 		for (const doc of entries) {
 			if (!doc.body) continue;
 			for (const match of doc.body.matchAll(WIKILINK)) {
-				const target = suffixResolve(normalizeTarget(match[1]), slugToId);
+				const ref = normalizeTarget(match[1]);
+				if (pagePaths.has(ref)) continue;
+				const target = suffixResolve(ref, slugToId);
 				if (target && target !== doc.id && nodeIds.has(target)) {
 					links.push({ source: doc.id, target, type: 'explicit-link' });
 				}

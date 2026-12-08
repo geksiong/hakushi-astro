@@ -1,4 +1,6 @@
 export function hakushiSchema(options?: { extend?: Record<string, unknown>; image?: () => any }): any;
+/** `hakushiSchema` plus `search` (default `true`), for the `pages` collection. */
+export function hakushiPageSchema(options?: { extend?: Record<string, unknown>; image?: () => any }): any;
 export function hakushiLoader(options: {
 	base: string | URL;
 	pattern?: string | string[];
@@ -30,6 +32,16 @@ export interface HakushiCollectionSource {
 	/** Overrides the top-level `autoPublish` for this collection. */
 	autoPublish?: boolean;
 }
+export interface HakushiPagesSource {
+	/** Folder with the pages, relative to the project root. Defaults to `${base}/pages`. */
+	base?: string | URL;
+	/** Glob pattern(s) matched inside the folder. Defaults to `'**\/*.md'`. */
+	pattern?: string | string[];
+	/** Overrides the top-level `autoPublish` for pages. */
+	autoPublish?: boolean;
+	/** Defaults to `hakushiPageSchema`. The top-level `schema` applies to articles only. */
+	schema?: unknown;
+}
 export function createHakushiCollections(options?: {
 	/** Parent folder of collections without their own `base`. Defaults to `'./src/content'`. */
 	base?: string;
@@ -45,4 +57,6 @@ export function createHakushiCollections(options?: {
 	 * Frontmatter always wins; collections can override this with their own `autoPublish`.
 	 */
 	autoPublish?: boolean;
+	/** Standalone pages served from the site root (`pages/contact.md` at `/contact`). `false` turns them off. */
+	pages?: HakushiPagesSource | false;
 }): Record<string, unknown>;
