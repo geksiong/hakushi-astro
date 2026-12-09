@@ -320,7 +320,6 @@ export default function SidebarContent({
 						>
 							<Icon className={ICON} />
 							<span className="truncate">{link.label}</span>
-							{link.external && <ExternalLink className="ml-auto w-3 h-3 shrink-0 opacity-60" />}
 						</a>
 					);
 				})}
