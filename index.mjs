@@ -11,6 +11,7 @@ import remarkFirstH1Title from './src/plugins/remark-first-h1-title.mjs';
 import remarkCharts from './src/plugins/remark-charts.mjs';
 import remarkAbc from './src/plugins/remark-abc.mjs';
 import rehypeEnhancer from './src/plugins/rehype-enhancer.mjs';
+import rehypeExternalLinks from './src/plugins/rehype-external-links.mjs';
 import remarkMermaid from './src/plugins/remark-mermaid.mjs';
 import remarkLibromorphInline from './src/plugins/remark-libromorph-inline.mjs';
 import remarkChords from './src/plugins/remark-chords.mjs';
@@ -392,7 +393,7 @@ function coreIntegration(options = {}) {
 					markdown: {
 						processor: unified({
 							remarkPlugins: [remarkFirstH1Title, remarkWikilinks, [remarkMdLinks, { collections: collectionDirs(options, config, astroConfig.root), root: fileURLToPath(astroConfig.root) }], remarkIndexTerms, remarkLibromorphInline, remarkChords, remarkFretboards, remarkRhythmGrids, remarkCharts, [remarkAbc, { swing: config.abc.swing }], remarkMath, remarkMermaid],
-							rehypePlugins: [rehypeMathjax, rehypeEnhancer],
+							rehypePlugins: [rehypeMathjax, rehypeEnhancer, [rehypeExternalLinks, { site: astroConfig.site }]],
 						}),
 						shikiConfig: {
 							theme: 'github-dark',

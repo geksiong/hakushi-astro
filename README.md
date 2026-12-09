@@ -427,6 +427,7 @@ Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`,
 
 - `[[wikilinks]]` and `[[target|custom labels]]`
 - Links to other Markdown files (`[setup](../guides/setup.md#install)`), resolved relative to the linking file and turned into article URLs, also across collections
+- External links, marked with an icon and opened in a new tab. Links to your own domain don't count if `site` is set in the Astro config; to opt a link out, write it as HTML with `target="_self"`
 - `:::note`, `tip`, `warning`, `danger`, `info`, `quote`, `check`, `theorem`, `definition`, `example`, and `caution` callouts
 - `:::tab` groups
 - LibroMorph-style ruby (`{漢字|かんじ}` or `[漢字]{.ruby ruby="かんじ"}`) and upright text (`{tcy:42}` or `[42]{.tcy}`)

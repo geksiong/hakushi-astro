@@ -1,5 +1,6 @@
 ---
 import {
+	ArrowUpRight,
 	Search,
 	Menu,
 	PanelLeftClose,
@@ -119,16 +120,17 @@ const headerLinks = config.headerLinks ?? [];
 					<a
 						href={link.href}
 						title={link.description || link.label}
-						aria-label={link.label}
+						aria-label={link.external ? `${link.label} (opens in a new tab)` : link.label}
 						target={link.external ? '_blank' : undefined}
 						rel={link.external ? 'noopener noreferrer' : undefined}
-						class="p-2 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-sidebar)] transition-colors"
+						class="relative p-2 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-sidebar)] transition-colors"
 					>
 						{IconComponent ? (
 							<IconComponent class="w-4 h-4" />
 						) : (
 							<span class="block w-4 h-4 [&>svg]:block [&>svg]:w-full [&>svg]:h-full" set:html={link.iconSvg} />
 						)}
+						{link.external && <ArrowUpRight class="absolute top-0.5 right-0.5 w-2.5 h-2.5 opacity-70" />}
 					</a>
 				);
 			})}

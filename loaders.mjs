@@ -9,7 +9,7 @@ import { registerCollectionDir } from './src/lib/collection-dirs.mjs';
 import { firstMarkdownImage } from './src/lib/first-markdown-image.mjs';
 
 // Change this when loader-derived entry data changes so Astro reparses cached entries.
-const CONTENT_DIGEST_VERSION = 'updated-date-v1';
+const CONTENT_DIGEST_VERSION = 'external-links-v1';
 
 /** Create Hakushi's frontmatter schema, optionally adding project-specific fields. */
 export function hakushiSchema({ extend = {}, image } = {}) {

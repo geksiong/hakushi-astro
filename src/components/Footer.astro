@@ -22,7 +22,7 @@ const ALIGN = { left: 'sm:text-left', middle: 'sm:text-center', right: 'sm:text-
 						'href' in segment ? (
 							<a
 								href={segment.href}
-								class="underline-offset-2 hover:underline hover:text-[var(--text-main)] transition-colors"
+								class:list={['underline-offset-2 hover:underline hover:text-[var(--text-main)] transition-colors', segment.external && 'external-link']}
 								{...(segment.external && { target: '_blank', rel: 'noopener noreferrer' })}
 							>
 								{segment.text}
