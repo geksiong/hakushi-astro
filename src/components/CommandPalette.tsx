@@ -3,8 +3,23 @@ import { Search, BookOpen, X } from 'lucide-react';
 import type { ArticleMeta } from '../lib/articles';
 import { formatDate } from '../lib/dates';
 
-interface CommandPaletteProps {
-	docs: Array<ArticleMeta & { text?: string }>;
+type SearchDoc = ArticleMeta & { text?: string };
+
+const NO_DOCS: SearchDoc[] = [];
+let indexRequest: Promise<SearchDoc[]> | undefined;
+
+/** Fetch the search index once per page view. A failed request can be retried. */
+function loadSearchIndex(): Promise<SearchDoc[]> {
+	indexRequest ??= fetch('/search-index.json')
+		.then((response) => {
+			if (!response.ok) throw new Error(`Search index request failed: ${response.status}`);
+			return response.json() as Promise<SearchDoc[]>;
+		})
+		.catch((error) => {
+			indexRequest = undefined;
+			throw error;
+		});
+	return indexRequest;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -18,7 +33,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
-export default function CommandPalette({ docs }: CommandPaletteProps) {
+export default function CommandPalette() {
+	const [loadedDocs, setLoadedDocs] = useState<SearchDoc[] | null>(null);
+	const [loadFailed, setLoadFailed] = useState(false);
+	const docs = loadedDocs ?? NO_DOCS;
 	const [isOpen, setIsOpen] = useState(false);
 	const [query, setQuery] = useState('');
 	const [activeIndex, setActiveIndex] = useState(0);
@@ -61,6 +79,21 @@ export default function CommandPalette({ docs }: CommandPaletteProps) {
 		window.addEventListener('keydown', handleKeyDown);
 		return () => window.removeEventListener('keydown', handleKeyDown);
 	}, [isOpen]);
+
+	// The index holds every article's text, so it is only downloaded once
+	// search is opened. Reopening after a failure tries again.
+	useEffect(() => {
+		if (!isOpen || loadedDocs) return;
+		let cancelled = false;
+		setLoadFailed(false);
+		loadSearchIndex().then(
+			(loaded) => !cancelled && setLoadedDocs(loaded),
+			() => !cancelled && setLoadFailed(true)
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, loadedDocs]);
 
 	useEffect(() => {
 		document.body.style.overflow = isOpen ? 'hidden' : '';
@@ -144,7 +177,11 @@ export default function CommandPalette({ docs }: CommandPaletteProps) {
 
 				{/* Results List */}
 				<div ref={listRef} id="palette-results" role="listbox" className="max-h-96 overflow-y-auto p-2 space-y-1">
-					{results.length === 0 ? (
+					{!loadedDocs ? (
+						<div role="status" className="p-8 text-center text-[var(--text-muted)]">
+							{loadFailed ? 'Search could not be loaded. Close and reopen it to try again.' : 'Loading search...'}
+						</div>
+					) : results.length === 0 ? (
 						<div className="p-8 text-center text-[var(--text-muted)]">
 							No matching notes found for "{query}".
 						</div>

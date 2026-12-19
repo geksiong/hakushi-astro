@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import { getArticleIndex, resolveArticleRef } from '../lib/articles';
 import { getPages } from '../lib/pages';
-import { ArticlePage } from 'virtual:hakushi/components';
+import AliasRedirect from '../components/AliasRedirect.astro';
 
 export async function getStaticPaths() {
 	const config = (await import('virtual:hakushi/config')).default;
@@ -35,4 +35,4 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 ---
 
-<ArticlePage entry={entry} />
+<AliasRedirect entry={entry} />

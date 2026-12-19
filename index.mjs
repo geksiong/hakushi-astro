@@ -388,6 +388,8 @@ function coreIntegration(options = {}) {
 				add(routes.tags, '/tags/[tag]', './src/routes/tag.astro');
 				add(routes.categories, '/categories/[category]', './src/routes/category.astro');
 				add(routes.notFound, '/404', './src/routes/404.astro');
+				// Always present: the command palette on every page fetches it.
+				add(true, '/search-index.json', './src/routes/search-index.json.ts');
 
 				updateConfig({
 					markdown: {

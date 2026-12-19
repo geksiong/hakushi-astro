@@ -7,7 +7,7 @@ import { getCollection } from 'astro:content';
 import { COLLECTIONS } from '../lib/collections';
 import { getArticleIndex, resolveArticleRef } from '../lib/articles';
 import { getPages } from '../lib/pages';
-import ArticlePage from '../components/ArticlePage.astro';
+import AliasRedirect from '../components/AliasRedirect.astro';
 
 export async function getStaticPaths() {
 	const WIKILINK = /\[\[([^\]|\n]+)(?:\|[^\]\n]*)?\]\]/g;
@@ -76,4 +76,4 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 ---
 
-<ArticlePage entry={entry} />
+<AliasRedirect entry={entry} />

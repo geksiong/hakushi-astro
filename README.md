@@ -423,6 +423,8 @@ hakushi({ routes: { home: false, collections: false, notFound: false } })
 
 Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, `pages`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
 
+Aliases are small pages that redirect a short URL such as `/getting-started` to the article's full URL, `/docs/getting-started`. The full-text search index is always served at `/search-index.json` and is downloaded when a visitor first opens search.
+
 ## Markdown features
 
 - `[[wikilinks]]` and `[[target|custom labels]]`

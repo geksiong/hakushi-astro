@@ -7,7 +7,6 @@ import CommandPalette from '../components/CommandPalette';
 import MobileNav from '../components/MobileNav';
 import FloatingControls from '../components/FloatingControls.astro';
 import { Footer } from 'virtual:hakushi/components';
-import { getSearchDocs } from '../lib/search-data';
 import { getArticleIndex } from '../lib/articles';
 import { COLLECTIONS } from '../lib/collections';
 import { SIDEBAR_LINKS } from '../lib/sidebar';
@@ -33,7 +32,6 @@ const gaInit = gaId
 	? `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(gaId)});`
 	: '';
 
-const searchDocs = await getSearchDocs();
 const articles = await getArticleIndex();
 ---
 
@@ -60,7 +58,7 @@ const articles = await getArticleIndex();
 		<Footer />
 
 		<MobileNav client:load collections={COLLECTIONS} articles={articles} links={SIDEBAR_LINKS} />
-		<CommandPalette client:load docs={searchDocs} />
+		<CommandPalette client:load />
 		<FloatingControls />
 	</body>
 </html>

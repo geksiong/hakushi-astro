@@ -1,0 +1,32 @@
+---
+// Short article URLs (/quantum-computing) redirect to the article's full URL
+// rather than carrying another copy of it. The script keeps the query and
+// #fragment, which a meta refresh drops; the refresh covers no-JS visitors.
+import config from 'virtual:hakushi/config';
+import { resolveEntryTitle } from '../lib/title';
+
+interface Props {
+	entry: any;
+}
+
+const { entry } = Astro.props;
+const title = resolveEntryTitle(entry);
+const target = encodeURI(`/${entry.collection}/${entry.id}`);
+const canonical = Astro.site ? new URL(target, Astro.site).href : target;
+const script = `location.replace(${JSON.stringify(target).replace(/</g, '\\u003c')} + location.search + location.hash);`;
+---
+
+<!doctype html>
+<html lang={config.lang}>
+	<head>
+		<meta charset="UTF-8" />
+		<title>{title}</title>
+		<meta name="robots" content="noindex" />
+		<link rel="canonical" href={canonical} />
+		<script is:inline set:html={script} />
+		<noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>
+	</head>
+	<body>
+		<a href={target}>{title}</a>
+	</body>
+</html>
