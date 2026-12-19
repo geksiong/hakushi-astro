@@ -1,7 +1,7 @@
 ---
+import NavData from '../components/NavData.astro';
 import Sidebar from '../components/Sidebar';
 import RightToc from '../components/RightToc.astro';
-import { getArticleIndex } from '../lib/articles';
 import { COLLECTIONS } from '../lib/collections';
 import { SIDEBAR_LINKS } from '../lib/sidebar';
 import type { GraphJSON } from '../lib/graph-data';
@@ -18,7 +18,6 @@ interface Props {
 }
 
 const { entry, currentCollection, headings, subgraph, isGraphPage = false, isAboutPage = false } = Astro.props;
-const articles = await getArticleIndex();
 const activeCollection = currentCollection ?? entry?.collection;
 ---
 
@@ -26,16 +25,17 @@ const activeCollection = currentCollection ?? entry?.collection;
 	class="reader-shell flex-1 w-full mx-auto flex items-start bg-[var(--bg-main)] transition-colors duration-200"
 >
 	<!-- Left Navigation Sidebar -->
-	<Sidebar
-		client:load
-		collections={COLLECTIONS}
-		articles={articles}
-		currentSlug={entry?.id ?? ''}
-		selectedCollectionId={activeCollection}
-		isGraphPage={isGraphPage}
-		isAboutPage={isAboutPage}
-		links={SIDEBAR_LINKS}
-	/>
+	<NavData>
+		<Sidebar
+			client:load
+			collections={COLLECTIONS}
+			currentSlug={entry?.id ?? ''}
+			selectedCollectionId={activeCollection}
+			isGraphPage={isGraphPage}
+			isAboutPage={isAboutPage}
+			links={SIDEBAR_LINKS}
+		/>
+	</NavData>
 
 	<!-- Central Article Viewer / Collection Browser -->
 	<main class="flex-1 min-w-0 pb-16">

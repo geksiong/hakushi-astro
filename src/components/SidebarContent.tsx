@@ -22,13 +22,12 @@ import {
 	ListTree,
 	type LucideIcon,
 } from 'lucide-react';
-import type { ArticleMeta } from '../lib/articles';
+import { getNavArticles, type NavArticle } from '../lib/nav-articles';
 import type { CollectionConfig } from '../lib/collections';
 import type { SidebarLink } from '../lib/sidebar';
 
 interface SidebarContentProps {
 	collections: CollectionConfig[];
-	articles: ArticleMeta[];
 	currentSlug: string;
 	selectedCollectionId?: string;
 	/** Called after navigation links are clicked - closes the mobile drawer. */
@@ -72,11 +71,11 @@ const IDLE = 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[v
 interface ArticleGroup {
 	key: string;
 	label: string;
-	items: ArticleMeta[];
+	items: NavArticle[];
 }
 
 /** Second-level key of an article: its year in dated collections, its category otherwise. */
-function groupKey(col: CollectionConfig, article: ArticleMeta): string | undefined {
+function groupKey(col: CollectionConfig, article: NavArticle): string | undefined {
 	return col.type === 'dated' ? article.date?.slice(0, 4) : article.category;
 }
 
@@ -85,9 +84,9 @@ function groupKey(col: CollectionConfig, article: ArticleMeta): string | undefin
  * groups - years, newest first, for dated collections; categories, A-Z,
  * otherwise - plus the articles that belong to none (undated/uncategorized).
  */
-function groupArticles(col: CollectionConfig, items: ArticleMeta[]): { groups: ArticleGroup[]; loose: ArticleMeta[] } {
+function groupArticles(col: CollectionConfig, items: NavArticle[]): { groups: ArticleGroup[]; loose: NavArticle[] } {
 	const byKey = new Map<string, ArticleGroup>();
-	const loose: ArticleMeta[] = [];
+	const loose: NavArticle[] = [];
 	for (const item of items) {
 		const key = groupKey(col, item);
 		if (!key) {
@@ -113,7 +112,6 @@ const groupId = (collectionId: string, key: string) => `${collectionId}/${key}`;
  */
 export default function SidebarContent({
 	collections,
-	articles,
 	currentSlug,
 	selectedCollectionId,
 	onNavigate,
@@ -121,6 +119,8 @@ export default function SidebarContent({
 	isAboutPage: aboutPageProp = false,
 	links = [],
 }: SidebarContentProps) {
+	const articles = getNavArticles();
+
 	// Server-known first (via ReaderShell on /graph, so SSR shows the final
 	// state with no flash); the URL check covers uses without the prop
 	// (e.g. the mobile drawer).
@@ -182,12 +182,12 @@ export default function SidebarContent({
 						.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 					const isOpen = openFolders[col.id] ?? false;
 					const { groups, loose } = groupArticles(col, items);
-					const renderArticle = (note: ArticleMeta) => {
+					const renderArticle = (note: NavArticle) => {
 						const isCurrent = currentSlug === note.slug;
 						return (
 							<a
 								key={note.slug}
-								href={note.url}
+								href={`/${note.collection}/${note.slug}`}
 								onClick={() => onNavigate?.()}
 								aria-current={isCurrent ? 'page' : undefined}
 								title={note.title}

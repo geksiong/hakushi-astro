@@ -1,0 +1,25 @@
+---
+// The navigation menus' article list, embedded once per page. BaseLayout and
+// ReaderShell both render this, since either can be replaced by the site; only
+// the first one on a page outputs it. The menus go in the slot, so the list is
+// set before they render on the server and parsed before they hydrate.
+import { getArticleIndex } from '../lib/articles';
+import { NAV_DATA_ID, setNavArticles } from '../lib/nav-articles';
+
+const locals = Astro.locals as { hakushiNavData?: boolean };
+const isFirst = !locals.hakushiNavData;
+locals.hakushiNavData = true;
+
+const articles = (await getArticleIndex()).map(({ slug, collection, title, category, date }) => ({
+	slug,
+	collection,
+	title,
+	category,
+	date,
+}));
+setNavArticles(articles);
+const json = JSON.stringify(articles).replace(/</g, '\\u003c');
+---
+
+{isFirst && <script is:inline type="application/json" id={NAV_DATA_ID} set:html={json} />}
+<slot />

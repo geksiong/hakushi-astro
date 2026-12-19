@@ -1,11 +1,9 @@
 import SidebarContent from './SidebarContent';
-import type { ArticleMeta } from '../lib/articles';
 import type { CollectionConfig } from '../lib/collections';
 import type { SidebarLink } from '../lib/sidebar';
 
 interface SidebarProps {
 	collections: CollectionConfig[];
-	articles: ArticleMeta[];
 	currentSlug: string;
 	selectedCollectionId?: string;
 	/** Set by ReaderShell on /graph so SSR already shows no collection selected. */

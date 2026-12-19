@@ -4,10 +4,10 @@ import config from 'virtual:hakushi/config';
 import { createThemeInitScript } from '../lib/theme-init.mjs';
 import { createSidebarInitScript } from '../lib/sidebar-init.mjs';
 import CommandPalette from '../components/CommandPalette';
+import NavData from '../components/NavData.astro';
 import MobileNav from '../components/MobileNav';
 import FloatingControls from '../components/FloatingControls.astro';
 import { Footer } from 'virtual:hakushi/components';
-import { getArticleIndex } from '../lib/articles';
 import { COLLECTIONS } from '../lib/collections';
 import { SIDEBAR_LINKS } from '../lib/sidebar';
 
@@ -32,7 +32,6 @@ const gaInit = gaId
 	? `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(gaId)});`
 	: '';
 
-const articles = await getArticleIndex();
 ---
 
 <!doctype html>
@@ -54,10 +53,12 @@ const articles = await getArticleIndex();
 		{gaId && <script is:inline set:html={gaInit} />}
 	</head>
 	<body class="min-h-screen flex flex-col antialiased">
-		<slot />
-		<Footer />
+		<NavData>
+			<slot />
+			<Footer />
 
-		<MobileNav client:load collections={COLLECTIONS} articles={articles} links={SIDEBAR_LINKS} />
+			<MobileNav client:load collections={COLLECTIONS} links={SIDEBAR_LINKS} />
+		</NavData>
 		<CommandPalette client:load />
 		<FloatingControls />
 	</body>

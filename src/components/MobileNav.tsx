@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import SidebarContent from './SidebarContent';
-import type { ArticleMeta } from '../lib/articles';
 import type { CollectionConfig } from '../lib/collections';
 import type { SidebarLink } from '../lib/sidebar';
 
 interface MobileNavProps {
 	collections: CollectionConfig[];
-	articles: ArticleMeta[];
 	links?: SidebarLink[];
 }
 
@@ -17,7 +15,7 @@ interface MobileNavProps {
  * articles) has a working hamburger menu. Opens via the `open-sidebar`
  * window event dispatched by the header hamburger button.
  */
-export default function MobileNav({ collections, articles, links = [] }: MobileNavProps) {
+export default function MobileNav({ collections, links = [] }: MobileNavProps) {
 	const [open, setOpen] = useState(false);
 	const [currentSlug, setCurrentSlug] = useState('');
 	const [selectedCollectionId, setSelectedCollectionId] = useState<string | undefined>(undefined);
@@ -94,7 +92,6 @@ export default function MobileNav({ collections, articles, links = [] }: MobileN
 				{/* Browse content (collections, graph link, tabs) */}
 				<SidebarContent
 					collections={collections}
-					articles={articles}
 					currentSlug={currentSlug}
 					selectedCollectionId={selectedCollectionId}
 					onNavigate={close}
