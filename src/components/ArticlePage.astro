@@ -4,6 +4,7 @@ import { BaseLayout, Header, ReaderShell, ArticleView } from 'virtual:hakushi/co
 import { render } from 'astro:content';
 import { calculateReadingTime, getBacklinks, type ReadingTime, type Backlink } from '../lib/articles';
 import { resolveEntryTitle } from '../lib/title';
+import { withResolvedWikilinks } from '../lib/wikilinks';
 import { getSubgraph } from '../lib/graph-data';
 
 export interface ArticlePageProps {
@@ -12,7 +13,7 @@ export interface ArticlePageProps {
 
 const { entry } = Astro.props as ArticlePageProps;
 
-const { Content, headings } = await render(entry);
+const { Content, headings } = await render(await withResolvedWikilinks(entry));
 const readingTime: ReadingTime = calculateReadingTime(entry.body ?? '');
 const backlinks: Backlink[] = await getBacklinks(entry.id);
 const subgraph = await getSubgraph(entry.id);

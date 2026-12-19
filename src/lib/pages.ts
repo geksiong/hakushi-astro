@@ -7,7 +7,7 @@ const RESERVED_PATHS = new Set(['index', '404', 'graph', 'tags', 'terms']);
 /** First path segments that belong to collections and taxonomies. */
 const RESERVED_ROOTS = new Set(['tags', 'categories', ...COLLECTIONS.map(({ id }) => id.toLowerCase())]);
 
-function isReserved(id: string): boolean {
+export function isReserved(id: string): boolean {
 	const path = id.toLowerCase();
 	return RESERVED_PATHS.has(path) || RESERVED_ROOTS.has(path.split('/')[0]);
 }

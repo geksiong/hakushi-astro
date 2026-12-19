@@ -423,11 +423,11 @@ hakushi({ routes: { home: false, collections: false, notFound: false } })
 
 Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, `pages`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
 
-Aliases are small pages that redirect a short URL such as `/getting-started` to the article's full URL, `/docs/getting-started`. The full-text search index is always served at `/search-index.json` and is downloaded when a visitor first opens search.
+Aliases are small pages that redirect a short URL such as `/getting-started` to the article's full URL, `/docs/getting-started`. Wikilinks don't depend on them; they keep hand-typed and older short links working. The full-text search index is always served at `/search-index.json` and is downloaded when a visitor first opens search.
 
 ## Markdown features
 
-- `[[wikilinks]]` and `[[target|custom labels]]`
+- `[[wikilinks]]` and `[[target|custom labels]]`, linked to the target's full URL
 - Links to other Markdown files (`[setup](../guides/setup.md#install)`), resolved relative to the linking file and turned into article URLs, also across collections
 - External links in the text, marked with an icon and opened in a new tab. Links to your own domain don't count if `site` is set in the Astro config; to opt a link out, write it as HTML with `target="_self"`
 - `:::note`, `tip`, `warning`, `danger`, `info`, `quote`, `check`, `theorem`, `definition`, `example`, and `caution` callouts

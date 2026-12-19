@@ -3,13 +3,14 @@ import config from 'virtual:hakushi/config';
 import { BaseLayout, Header, ReaderShell, PageView } from 'virtual:hakushi/components';
 import { render } from 'astro:content';
 import { resolveEntryTitle } from '../lib/title';
+import { withResolvedWikilinks } from '../lib/wikilinks';
 
 interface Props {
 	entry: any;
 }
 
 const { entry } = Astro.props;
-const { Content, headings } = await render(entry);
+const { Content, headings } = await render(await withResolvedWikilinks(entry));
 const title = `${resolveEntryTitle(entry)} · ${config.title}`;
 ---
 
