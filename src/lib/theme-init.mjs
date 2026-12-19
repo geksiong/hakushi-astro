@@ -1,7 +1,8 @@
 import { COLOR_SCHEMES, THEME_STYLES, LAYOUT_SCHEMES, FONT_SIZES, PRESET_THEMES } from './theme-data.mjs';
 
 /**
- * Inline script embedded in every page <head> before paint. Applies the saved
+ * Render-blocking script every page loads in <head> from one shared, hashed
+ * file (src/routes/theme-script.ts). Runs before paint and applies the saved
  * appearance (mode / color scheme / typography / layout / font size) from
  * localStorage so there is no flash of the wrong theme. Mirrors applyTheme().
  *

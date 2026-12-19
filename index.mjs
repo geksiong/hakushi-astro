@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import remarkMath from 'remark-math';
@@ -24,6 +25,7 @@ import { resolveTheme } from './src/lib/theme-catalog.mjs';
 import { DEFAULT_CONFIG, DEFAULT_COLLECTIONS, DEFAULT_ABOUT, DEFAULT_SIDEBAR_LINKS, DEFAULT_HEADER_LINKS, DEFAULT_FOOTER, DEFAULT_NOT_FOUND } from './src/integration/defaults.mjs';
 import { DEFAULT_FAVICON_HREF } from './src/integration/favicon.mjs';
 import { BRAND_ICONS, brandIconSvg } from './src/integration/brand-icons.mjs';
+import { createThemeInitScript } from './src/lib/theme-init.mjs';
 
 const VIRTUAL_CONFIG = 'virtual:hakushi/config';
 const RESOLVED_CONFIG = `\0${VIRTUAL_CONFIG}`;
@@ -370,6 +372,7 @@ function coreIntegration(options = {}) {
 	// A site's own collection called `pages` stays an ordinary collection.
 	config.pages = Boolean(routes.pages) && !config.collections.some(({ id }) => id === 'pages');
 	config.aboutRoute = Boolean(routes.about);
+	const themeScriptHash = createHash('sha256').update(createThemeInitScript(config.theme)).digest('hex').slice(0, 8);
 	return {
 		name: 'hakushi',
 		hooks: {
@@ -390,6 +393,10 @@ function coreIntegration(options = {}) {
 				add(routes.notFound, '/404', './src/routes/404.astro');
 				// Always present: the command palette on every page fetches it.
 				add(true, '/search-index.json', './src/routes/search-index.json.ts');
+				// Served with the hashed build assets, which hosts cache long-term: a
+				// page can't paint until this script has run.
+				config.themeScript = `/${astroConfig.build.assets}/hakushi-theme.${themeScriptHash}.js`;
+				add(true, config.themeScript, './src/routes/theme-script.ts');
 
 				updateConfig({
 					markdown: {

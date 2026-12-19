@@ -1,7 +1,6 @@
 ---
 import 'virtual:hakushi/styles';
 import config from 'virtual:hakushi/config';
-import { createThemeInitScript } from '../lib/theme-init.mjs';
 import { createSidebarInitScript } from '../lib/sidebar-init.mjs';
 import CommandPalette from '../components/CommandPalette';
 import NavData from '../components/NavData.astro';
@@ -18,7 +17,7 @@ interface Props {
 
 const { title = config.title, description = config.description } = Astro.props;
 
-// Webfonts: the inline theme script links the active typography style's
+// Webfonts: the theme script links the active typography style's
 // stylesheet(s). Without JavaScript, the default style's fonts load instead.
 const styles = config.theme.styles as Record<string, { stylesheet?: string | string[] }>;
 const defaultFontSheets = ([] as string[]).concat(styles[config.theme.style]?.stylesheet ?? []);
@@ -47,7 +46,8 @@ const gaInit = gaId
 		{defaultFontSheets.length > 0 && (
 			<noscript>{defaultFontSheets.map((href) => <link rel="stylesheet" href={href} />)}</noscript>
 		)}
-		<script is:inline set:html={createThemeInitScript(config.theme)} />
+		{/* Deliberately not async or deferred: it must run before first paint. */}
+		<script is:inline src={config.themeScript} />
 		<script is:inline set:html={createSidebarInitScript()} />
 		{gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`} />}
 		{gaId && <script is:inline set:html={gaInit} />}

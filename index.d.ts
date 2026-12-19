@@ -277,6 +277,8 @@ export interface HakushiResolvedConfig {
 	pages: boolean;
 	/** Whether Hakushi provides `/about`. */
 	aboutRoute: boolean;
+	/** URL of the theme script, which `<head>` must load without `async` or `defer` so the page never flashes the wrong theme. */
+	themeScript: string;
 	sidebarLinks: HakushiResolvedSidebarLink[];
 	headerLinks: HakushiResolvedHeaderLink[];
 	articlesPerPage: number;
