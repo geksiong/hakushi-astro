@@ -40,6 +40,8 @@ export interface ArticleMeta {
 	tags: string[];
 	date?: string;
 	updated?: string;
+	/** Listed before other articles, with a pin icon. Unset unless pinned. */
+	pinned?: true;
 	author?: string;
 	summary?: string;
 	readingTime: ReadingTime;
@@ -56,6 +58,7 @@ async function toMeta(entry: ArticleEntry): Promise<ArticleMeta> {
 		tags: entry.data.tags ?? [],
 		date: entry.data.date ? entry.data.date.toISOString().slice(0, 10) : undefined,
 		updated: isoDay(entry.data.updated),
+		pinned: entry.data.pinned === true || undefined,
 		author: entry.data.author,
 		summary: entry.data.summary,
 		readingTime: calculateReadingTime(entry.body ?? ''),

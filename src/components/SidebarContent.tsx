@@ -24,6 +24,7 @@ import {
 	type LucideIcon,
 } from 'lucide-react';
 import config from 'virtual:hakushi/config';
+import PinnedIcon from './PinnedIcon';
 import { getNavArticles, type NavArticle } from '../lib/nav-articles';
 import type { CollectionConfig } from '../lib/collections';
 import type { SidebarLink } from '../lib/sidebar';
@@ -85,11 +86,17 @@ function groupKey(col: CollectionConfig, article: NavArticle): string | undefine
  * Split a collection's articles (already newest first) into second-level
  * groups - years, newest first, for dated collections; categories, A-Z,
  * otherwise - plus the articles that belong to none (undated/uncategorized).
+ * Pinned articles are listed above the groups instead of inside one.
  */
-function groupArticles(col: CollectionConfig, items: NavArticle[]): { groups: ArticleGroup[]; loose: NavArticle[] } {
+function groupArticles(col: CollectionConfig, items: NavArticle[]): { pinned: NavArticle[]; groups: ArticleGroup[]; loose: NavArticle[] } {
 	const byKey = new Map<string, ArticleGroup>();
+	const pinned: NavArticle[] = [];
 	const loose: NavArticle[] = [];
 	for (const item of items) {
+		if (item.pinned) {
+			pinned.push(item);
+			continue;
+		}
 		const key = groupKey(col, item);
 		if (!key) {
 			loose.push(item);
@@ -101,7 +108,7 @@ function groupArticles(col: CollectionConfig, items: NavArticle[]): { groups: Ar
 	const groups = [...byKey.values()].sort((a, b) =>
 		col.type === 'dated' ? b.key.localeCompare(a.key) : a.label.localeCompare(b.label)
 	);
-	return { groups, loose };
+	return { pinned, groups, loose };
 }
 
 const groupId = (collectionId: string, key: string) => `${collectionId}/${key}`;
@@ -163,7 +170,7 @@ export default function SidebarContent({
 		const open: Record<string, boolean> = { [selectedCollectionId]: true };
 		const col = collections.find((c) => c.id === selectedCollectionId);
 		const current = articles.find((n) => n.collection === selectedCollectionId && n.slug === currentSlug);
-		const key = col && current ? groupKey(col, current) : undefined;
+		const key = col && current && !current.pinned ? groupKey(col, current) : undefined;
 		if (key) open[groupId(selectedCollectionId, key)] = true;
 		return open;
 	};
@@ -197,7 +204,7 @@ export default function SidebarContent({
 						.filter((n) => n.collection === col.id)
 						.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 					const isOpen = openFolders[col.id] ?? false;
-					const { groups, loose } = groupArticles(col, items);
+					const { pinned, groups, loose } = groupArticles(col, items);
 					const renderArticle = (note: NavArticle) => {
 						const isCurrent = currentSlug === note.slug;
 						return (
@@ -214,7 +221,7 @@ export default function SidebarContent({
 										{note.date}
 									</time>
 								)}
-								<span className="truncate">{note.title}</span>
+								<span className="truncate"><PinnedIcon pinned={note.pinned} />{note.title}</span>
 							</a>
 						);
 					};
@@ -258,6 +265,7 @@ export default function SidebarContent({
 										<p className="px-2 py-1.5 text-[var(--text-muted)] italic">No articles yet.</p>
 									) : (
 										<>
+											{pinned.map(renderArticle)}
 											{groups.map((group) => {
 												const id = groupId(col.id, group.key);
 												const groupOpen = openFolders[id] ?? false;

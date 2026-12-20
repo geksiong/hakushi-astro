@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LayoutGrid, List } from 'lucide-react';
 import type { CollectionConfig } from '../lib/collections';
 import ArticleBadge from './ArticleBadge';
+import PinnedIcon from './PinnedIcon';
 import { formatDate } from '../lib/dates';
 
 export interface ListingArticle {
@@ -9,6 +10,7 @@ export interface ListingArticle {
 	summary: string;
 	date: string;
 	updated?: string;
+	pinned?: boolean;
 	url: string;
 	collection: string;
 	mainImage?: string;
@@ -60,7 +62,7 @@ export default function ArticleListing({ articles, collections, storageKey }: Pr
 					<a key={article.url} href={article.url} className={`group ${layout === 'list' ? 'flex gap-5 py-5 first:pt-0' : 'flex flex-col'}`}>
 						{layout === 'grid' && article.mainImage && <img src={article.mainImage} alt="" loading="lazy" className="w-full aspect-[16/10] object-cover rounded-lg mb-3" />}
 						<div className="min-w-0 flex-1">
-							<h2 className="font-heading font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors">{article.title}</h2>
+							<h2 className="font-heading font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors"><PinnedIcon pinned={article.pinned} />{article.title}</h2>
 							{article.summary && <p className="text-sm text-[var(--text-muted)] line-clamp-2 mt-1">{article.summary}</p>}
 							<p className="text-xs text-[var(--text-muted)] mt-2">{[collectionName(article.collection), formatDate(article.date)].filter(Boolean).join(' · ')}<ArticleBadge date={article.date} updated={article.updated} /></p>
 						</div>

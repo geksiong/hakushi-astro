@@ -3,6 +3,7 @@ collection: docs
 category: Guides
 tags: [hakushi, documentation, quickstart, astro]
 date: 2026-08-01
+pinned: true
 author: Astro Team
 summary: Learn how Hakushi organizes collections, flexible paths, math formulas, mermaid diagrams, and knowledge graph links.
 ---

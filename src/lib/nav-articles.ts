@@ -1,7 +1,7 @@
 import type { ArticleMeta } from './articles';
 
 /** The article fields the navigation menus use. */
-export type NavArticle = Pick<ArticleMeta, 'slug' | 'collection' | 'title' | 'category' | 'date'>;
+export type NavArticle = Pick<ArticleMeta, 'slug' | 'collection' | 'title' | 'category' | 'date' | 'pinned'>;
 
 /** Id of the JSON script element NavData.astro puts on every page. */
 export const NAV_DATA_ID = 'hakushi-nav-data';

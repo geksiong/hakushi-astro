@@ -7,6 +7,7 @@ import ReaderShell from '../../layouts/ReaderShell.astro';
 import { COLLECTIONS } from '../../lib/collections';
 import ArticleListing from '../../components/ArticleListing';
 import { isoDay } from '../../lib/freshness';
+import { pinnedFirst } from '../../lib/pinned';
 import { resolveEntryTitle } from '../../lib/title';
 import { taxonomySlug } from '../../lib/graph-data';
 import { mainImageSrc } from '../../lib/main-image';
@@ -16,6 +17,7 @@ interface ArticleCard {
 	summary: string;
 	date: string;
 	updated?: string;
+	pinned?: boolean;
 	url: string;
 	collection: string;
 	mainImage?: string;
@@ -47,6 +49,7 @@ export async function getStaticPaths() {
 				summary: doc.data.summary ?? '',
 				date: doc.data.date?.toISOString().slice(0, 10) ?? '',
 				updated: isoDay(doc.data.updated),
+				pinned: doc.data.pinned === true,
 				url: `/${id}/${doc.id}`,
 				collection: id,
 				mainImage: await mainImageSrc(doc.data.mainImage),
@@ -62,7 +65,7 @@ export async function getStaticPaths() {
 
 const { name, articles } = Astro.props;
 
-articles.sort((a, b) => b.date.localeCompare(a.date));
+articles.sort((a, b) => pinnedFirst(a, b) || b.date.localeCompare(a.date));
 ---
 
 <BaseLayout title={`${name} · Hakushi`} description={`Articles in the ${name} category.`}>

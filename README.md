@@ -49,7 +49,7 @@ Run `npm run dev`. Hakushi creates a home page at `/`, a list of every article a
 
 ## Frontmatter and schema
 
-No field is required. The built-in schema accepts `title`, `summary`, `category`, `mainImage`, `tags`, `date`, `updated`, `author`, `draft`, and `published`. Draft entries are excluded. `draft: true` and `published: false` mean the same thing; if both are set, `draft` wins. An entry that sets neither is published unless its collection sets `autoPublish: false` (see below).
+No field is required. The built-in schema accepts `title`, `summary`, `category`, `mainImage`, `tags`, `date`, `updated`, `author`, `pinned`, `draft`, and `published`. Draft entries are excluded. `draft: true` and `published: false` mean the same thing; if both are set, `draft` wins. An entry that sets neither is published unless its collection sets `autoPublish: false` (see below).
 
 Every collection, category, and tag listing lets readers switch between grid and list layouts. The choice is saved for each listing. The default `portfolio` collection contains sample projects, artwork, and visual studies; it needs no special collection type. Add an optional `mainImage` to each article to show it in listings and above the article body. Use a path relative to the Markdown file (for example `./studio.jpg`), a path from `public/` (for example `/images/studio.jpg`), or an absolute image URL. Set `mainImage: auto` to use the first Markdown image in listings without repeating it above the article body; reference-style images work and images in code blocks are ignored. Articles without an image display as text cards.
 
@@ -95,6 +95,16 @@ The package also exports `hakushiLoader({ base, pattern })` for defining an indi
 
 When frontmatter has no `title`, the article's first level-1 heading (`# Title`) is used instead — in the article header, sidebar and collection listings, search, backlinks, and the knowledge graph. That heading is then removed from the rendered article body (including the table of contents) so it isn't shown twice. Articles with a frontmatter `title` render their body unchanged. Without either, the entry id is shown.
 
+### Pinned articles
+
+Set `pinned: true` in an article's frontmatter to feature it:
+
+```yaml
+pinned: true
+```
+
+Pinned articles come first, marked with a pin icon, in collection, category, and tag listings, whichever sort order the reader picks. In the sidebar they are listed at the top of their collection, above its years or categories. The home page shows every pinned article, followed by the six latest others. Several pinned articles are sorted among themselves like the rest of the listing. Search results aren't affected.
+
 ### New, Updated and Old badges
 
 Articles get a badge in listings and in their header, based on two frontmatter dates:
@@ -135,7 +145,7 @@ sidebarLinks: [
 ```
 
 - All [Markdown features](#markdown-features) work. Link to a page with `[[contact]]` or a relative `.md` link.
-- `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, `updated`, and `author` are accepted but not shown.
+- `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, `updated`, `author`, and `pinned` are accepted but not shown.
 - Pages are included in search; set `search: false` in a page's frontmatter to leave it out. They don't appear in collection listings, tags, the term index, backlinks, or the knowledge graph.
 - `index.md` is the introduction of the [home page](#home-page).
 - `about.md` replaces the built-in About page, including its collection overview.
@@ -154,7 +164,7 @@ To turn pages off, set `pages: false` there and `routes: { pages: false }` in th
 
 ## Home page
 
-`/` is a landing page without sidebars: an introduction in larger type, then the collections and the six latest dated articles. Write the introduction in `src/content/pages/index.md`:
+`/` is a landing page without sidebars: an introduction in larger type, then the collections and any [pinned](#pinned-articles) and the six latest dated articles. Write the introduction in `src/content/pages/index.md`:
 
 ```md
 ---

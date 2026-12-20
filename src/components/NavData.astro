@@ -10,12 +10,13 @@ const locals = Astro.locals as { hakushiNavData?: boolean };
 const isFirst = !locals.hakushiNavData;
 locals.hakushiNavData = true;
 
-const articles = (await getArticleIndex()).map(({ slug, collection, title, category, date }) => ({
+const articles = (await getArticleIndex()).map(({ slug, collection, title, category, date, pinned }) => ({
 	slug,
 	collection,
 	title,
 	category,
 	date,
+	pinned,
 }));
 setNavArticles(articles);
 const json = JSON.stringify(articles).replace(/</g, '\\u003c');

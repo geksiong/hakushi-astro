@@ -2,6 +2,7 @@
 import config from 'virtual:hakushi/config';
 import { ArrowRight } from '@lucide/astro';
 import ArticleBadge from './ArticleBadge';
+import PinnedIcon from './PinnedIcon';
 import { formatDate } from '../lib/dates';
 import { mainImageSrc } from '../lib/main-image';
 import { extractFirstH1 } from '../lib/title';
@@ -24,10 +25,12 @@ const title = entry?.data.title?.trim() || extractFirstH1(entry?.body ?? '') || 
 const summary = entry ? entry.data.summary : config.description;
 const mainImage = entry && !entry.data.__hakushiAutoMainImage ? await mainImageSrc(entry.data.mainImage) : undefined;
 // Undated articles can't be ranked by recency, so they are left out.
-const latest = articles
-	.filter(({ date }) => date)
-	.sort((a, b) => b.date!.localeCompare(a.date!))
-	.slice(0, LATEST_COUNT);
+const byDate = (a: ArticleMeta, b: ArticleMeta) => (b.date ?? '').localeCompare(a.date ?? '');
+const latest = [
+	// Pinned articles are always shown, on top of the latest ones.
+	...articles.filter(({ pinned }) => pinned).sort(byDate),
+	...articles.filter(({ date, pinned }) => date && !pinned).sort(byDate).slice(0, LATEST_COUNT),
+];
 const collectionNames = new Map(collections.map(({ id, name }) => [id, name]));
 const countLabel = (count: number) => `${count} ${count === 1 ? 'article' : 'articles'}`;
 const countIn = (id: string) => articles.filter(({ collection }) => collection === id).length;
@@ -67,9 +70,9 @@ const countIn = (id: string) => articles.filter(({ collection }) => collection =
 			<div class="divide-y divide-[var(--border)] border-y border-[var(--border)]">
 				{latest.map((article) => (
 					<a href={article.url} class="group block py-4">
-						<h3 class="font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors font-heading">{article.title}</h3>
+						<h3 class="font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors font-heading"><PinnedIcon pinned={article.pinned} />{article.title}</h3>
 						{article.summary && <p class="mt-1 text-sm text-[var(--text-muted)] line-clamp-2">{article.summary}</p>}
-						<p class="mt-2 text-xs text-[var(--text-muted)]">{collectionNames.get(article.collection) ?? article.collection} · {formatDate(article.date)}<ArticleBadge client:load date={article.date} updated={article.updated} /></p>
+						<p class="mt-2 text-xs text-[var(--text-muted)]">{[collectionNames.get(article.collection) ?? article.collection, formatDate(article.date)].filter(Boolean).join(' · ')}<ArticleBadge client:load date={article.date} updated={article.updated} /></p>
 					</a>
 				))}
 			</div>

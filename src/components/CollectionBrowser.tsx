@@ -4,7 +4,9 @@ import config from 'virtual:hakushi/config';
 import type { ArticleMeta } from '../lib/articles';
 import type { CollectionConfig } from '../lib/collections';
 import ArticleBadge from './ArticleBadge';
+import PinnedIcon from './PinnedIcon';
 import { formatDate } from '../lib/dates';
+import { pinnedFirst } from '../lib/pinned';
 
 interface CollectionBrowserProps {
 	collection: CollectionConfig;
@@ -76,7 +78,10 @@ export default function CollectionBrowser({
 			});
 		}
 
+		// Pinned articles stay on top whatever the sort order.
 		list.sort((a, b) => {
+			const byPin = pinnedFirst(a, b);
+			if (byPin) return byPin;
 			if (sortOrder === 'newest') {
 				return (b.date ?? '').localeCompare(a.date ?? '');
 			}
@@ -312,6 +317,7 @@ export default function CollectionBrowser({
 								<img src={article.mainImage} alt="" loading="lazy" className="w-full aspect-[16/10] object-cover rounded-lg mb-3" />
 							)}
 							<h2 className="font-heading font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors">
+								<PinnedIcon pinned={article.pinned} />
 								{article.title}
 							</h2>
 							{article.summary && <p className="text-sm text-[var(--text-muted)] line-clamp-2 mt-1">{article.summary}</p>}
@@ -325,6 +331,7 @@ export default function CollectionBrowser({
 						<a key={article.slug} href={article.url} className="group flex gap-5 py-5 first:pt-0">
 							<div className="min-w-0 flex-1 space-y-1">
 								<h2 className="text-lg font-semibold tracking-tight text-[var(--text-main)] font-heading group-hover:text-[var(--primary)] transition-colors">
+									<PinnedIcon pinned={article.pinned} />
 									{article.title}
 								</h2>
 								{article.summary && (
