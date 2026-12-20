@@ -1,7 +1,7 @@
 {
   "name": "hakushi",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packageManager": "pnpm@10.33.0",
   "description": "A configurable Astro knowledge-base integration with multiple collections, full-text search, themes, and a knowledge graph.",
   "keywords": ["astro", "documentation", "knowledge-base", "digital-garden", "integration"],
