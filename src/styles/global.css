@@ -1473,7 +1473,8 @@ html.lightbox-open {
  * `lg:flex` / `lg:block` utilities here by design.
  * ------------------------------------------------------------------------- */
 html.hakushi-left-collapsed aside[data-sidebar],
-html.hakushi-right-collapsed #right-sidebar {
+html.hakushi-right-collapsed #right-sidebar,
+html.hakushi-right-collapsed [data-right-column] {
 	display: none;
 }
 

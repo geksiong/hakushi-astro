@@ -1,5 +1,5 @@
 ---
-import { ChevronRight, Info } from '@lucide/astro';
+import { ChevronRight } from '@lucide/astro';
 import type { CollectionConfig } from '../lib/collections';
 
 export interface Props {
@@ -25,7 +25,7 @@ const paragraphs = about.content
 	</div>
 
 	<!-- Page Header -->
-	<header class="space-y-4 pb-6 border-b border-[var(--border)]">
+	<header class="space-y-3 pb-6 border-b border-[var(--border)]">
 		<h1
 			class="font-extrabold tracking-tight text-[var(--text-main)] font-heading leading-tight"
 			style="font-size: calc(var(--font-size-h1, 2.15rem) * 1.15);"
@@ -33,25 +33,18 @@ const paragraphs = about.content
 			{about.title}
 		</h1>
 
-		{about.description && (
-			<p class="pl-4 border-l-2 border-[var(--primary)]/50 text-sm text-[var(--text-muted)] leading-relaxed italic">
-				{about.description}
-			</p>
-		)}
+		{about.description && <p class="text-base text-[var(--text-muted)] leading-relaxed">{about.description}</p>}
 	</header>
 
 	<!-- Configured body copy -->
-	{paragraphs.map((paragraph) => (
-		<p class="text-sm text-[var(--text-main)] leading-relaxed">{paragraph}</p>
-	))}
+	<div class="md-body max-w-none">
+		{paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+	</div>
 
 	<!-- Site overview -->
 	<section class="pt-6 border-t border-[var(--border)] space-y-4">
-		<h2 class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-			<Info class="w-4 h-4" />
-			This knowledge base
-		</h2>
-		<p class="text-xs text-[var(--text-muted)]">
+		<h2 class="text-lg font-semibold text-[var(--text-main)] font-heading">This knowledge base</h2>
+		<p class="text-sm text-[var(--text-muted)]">
 			{articleCount} {articleCount === 1 ? 'article' : 'articles'} across{' '}
 			{collections.length} {collections.length === 1 ? 'collection' : 'collections'}
 		</p>
@@ -60,13 +53,13 @@ const paragraphs = about.content
 				<a
 					href={`/${collection.id}`}
 					title={collection.description}
-					class="p-3 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-surface)] transition-colors text-left group"
+					class="p-4 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-surface)] transition-colors text-left group"
 				>
-					<p class="font-semibold text-xs text-[var(--text-main)] transition-colors">
+					<p class="font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors font-heading">
 						{collection.name}
 					</p>
 					{collection.description && (
-						<p class="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-1">
+						<p class="text-sm text-[var(--text-muted)] line-clamp-2 mt-1">
 							{collection.description}
 						</p>
 					)}

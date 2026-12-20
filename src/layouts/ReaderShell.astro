@@ -19,6 +19,10 @@ interface Props {
 
 const { entry, currentCollection, headings, subgraph, isGraphPage = false, isAboutPage = false } = Astro.props;
 const activeCollection = currentCollection ?? entry?.collection;
+const hasRightSidebar = Boolean(headings && ((entry && subgraph) || headings.length > 0));
+// Text pages without a right sidebar leave its column empty, so their text lines
+// up with articles. Collection listings and the graph use the full width.
+const reserveRightColumn = !hasRightSidebar && !isGraphPage && (!currentCollection || Boolean(entry));
 ---
 
 <div
@@ -43,7 +47,6 @@ const activeCollection = currentCollection ?? entry?.collection;
 	</main>
 
 	<!-- Right Table of Contents Sidebar -->
-	{headings && ((entry && subgraph) || headings.length > 0) && (
-		<RightToc headings={headings} slug={entry?.id} subgraph={subgraph} />
-	)}
+	{hasRightSidebar && <RightToc headings={headings!} slug={entry?.id} subgraph={subgraph} />}
+	{reserveRightColumn && <div data-right-column aria-hidden="true" class="shrink-0 hidden lg:block w-64" />}
 </div>
