@@ -78,18 +78,17 @@ export function hakushiPageSchema({ extend = {}, image } = {}) {
 }
 
 /**
- * Loader for the optional `pages` collection. Sites without pages shouldn't see
- * warnings about it, so a missing folder is accepted, and an empty collection
- * holds one draft placeholder (Astro warns on every read of an empty one).
+ * Keep collections without articles quiet. Astro warns on every read of an
+ * empty collection, so one holds a draft placeholder instead, which all of
+ * Hakushi's routes skip. With `optional`, a missing folder isn't reported either.
  */
-function pagesLoader(options) {
-	const loader = hakushiLoader({ ...options, folderCategories: false });
+function allowEmpty(loader, { base, optional }) {
 	return {
 		...loader,
 		load: async (context) => {
 			let logger = context.logger;
 			let loading = true;
-			if (!existsSync(new URL(options.base, context.config.root))) {
+			if (optional && !existsSync(new URL(base, context.config.root))) {
 				logger = Object.create(context.logger, {
 					warn: { value: (message) => { if (!loading) context.logger.warn(message); } },
 				});
@@ -97,7 +96,7 @@ function pagesLoader(options) {
 			await loader.load({ ...context, logger });
 			loading = false;
 			if (context.store.keys().length === 0) {
-				context.store.set({ id: '__hakushi-no-pages', data: { tags: [], draft: true, search: false } });
+				context.store.set({ id: `__hakushi-no-${context.collection}`, data: { tags: [], draft: true, search: false } });
 			}
 		},
 	};
@@ -142,10 +141,14 @@ function filenameDate(filePath) {
  * can be replaced by spreading this result in `src/content.config.ts`.
  */
 export function createHakushiCollections({ base = './src/content', schema = ({ image }) => hakushiSchema({ image }), collections = DEFAULT_COLLECTIONS, folderCategories = true, autoPublish = true, pages = {} } = {}) {
+	// A site may use only some of the default collections; a missing folder it
+	// configured itself is likely a mistake, so that is still reported once.
+	const optional = collections === DEFAULT_COLLECTIONS;
+	const articlesLoader = (options) => allowEmpty(hakushiLoader(options), { base: options.base, optional });
 	const definitions = Object.fromEntries(collections.map(({ id, type, base: folder, pattern, folderCategories: own, filenameDates, autoPublish: ownAutoPublish }) => [
 		id,
 		defineCollection({
-			loader: hakushiLoader({
+			loader: articlesLoader({
 				base: folder ?? `${base}/${id}`,
 				...(pattern ? { pattern } : {}),
 				folderCategories: own ?? folderCategories,
@@ -156,12 +159,17 @@ export function createHakushiCollections({ base = './src/content', schema = ({ i
 		}),
 	]));
 	if (pages !== false && !definitions.pages) {
+		const pagesBase = pages.base ?? `${base}/pages`;
 		definitions.pages = defineCollection({
-			loader: pagesLoader({
-				base: pages.base ?? `${base}/pages`,
-				...(pages.pattern ? { pattern: pages.pattern } : {}),
-				autoPublish: pages.autoPublish ?? autoPublish,
-			}),
+			loader: allowEmpty(
+				hakushiLoader({
+					base: pagesBase,
+					...(pages.pattern ? { pattern: pages.pattern } : {}),
+					autoPublish: pages.autoPublish ?? autoPublish,
+					folderCategories: false,
+				}),
+				{ base: pagesBase, optional: true },
+			),
 			schema: pages.schema ?? (({ image }) => hakushiPageSchema({ image })),
 		});
 	}
