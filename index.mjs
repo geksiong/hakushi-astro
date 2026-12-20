@@ -5,8 +5,8 @@ import remarkMath from 'remark-math';
 import rehypeMathjax from 'rehype-mathjax';
 import { unified } from '@astrojs/markdown-remark';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import remarkWikilinks from './src/plugins/remark-wikilinks.mjs';
 import remarkFirstH1Title from './src/plugins/remark-first-h1-title.mjs';
 import remarkCharts from './src/plugins/remark-charts.mjs';
@@ -307,6 +307,76 @@ function clientDependencies(root) {
 	return CLIENT_DEPENDENCIES.map((name) => (isOwnRepo ? name : `hakushi > ${name}`));
 }
 
+const REACT_PACKAGES = ['react', 'react-dom', '@astrojs/react'];
+
+/** Package name of an import such as `react-dom/client` or `@astrojs/react/client.js`. */
+const packageOf = (id) => id.split('/').slice(0, id.startsWith('@') ? 2 : 1).join('/');
+
+/**
+ * Whether files in `dir` can import a package, found the way Vite does.
+ * `require.resolve` would also search NODE_PATH, which pnpm sets.
+ */
+function isInstalledFor(dir, name) {
+	for (let current = resolve(dir); ; current = dirname(current)) {
+		if (existsSync(resolve(current, 'node_modules', name, 'package.json'))) return true;
+		if (current === dirname(current)) return false;
+	}
+}
+
+/**
+ * The React integration names its modules as if the site depended on them.
+ * pnpm doesn't make a dependency's own dependencies available to the site, so
+ * there those names don't resolve: point the ones the site lacks at Hakushi's
+ * copies. Packages the site does have are left alone.
+ */
+function reactIntegration() {
+	const integration = react();
+	const setup = integration.hooks['astro:config:setup'];
+	integration.hooks['astro:config:setup'] = (params) => {
+		const { config: { root }, addRenderer, updateConfig } = params;
+		const missing = new Set(REACT_PACKAGES.filter((name) => !isInstalledFor(fileURLToPath(root), name)));
+		if (missing.size === 0) return setup(params);
+
+		const isMissing = (id) => missing.has(packageOf(id));
+		const ownFile = (id) => (typeof id === 'string' && isMissing(id) ? fileURLToPath(import.meta.resolve(id)) : id);
+		const viaHakushi = (ids) => ids?.map((id) => (isMissing(id) ? `hakushi > ${id}` : id));
+		const ownDeps = (deps) => deps && { ...deps, ...(deps.include && { include: viaHakushi(deps.include) }) };
+		const present = (ids) => ids?.filter((id) => !isMissing(id));
+
+		const result = setup({
+			...params,
+			addRenderer: (renderer) => addRenderer({
+				...renderer,
+				clientEntrypoint: ownFile(renderer.clientEntrypoint),
+				serverEntrypoint: ownFile(renderer.serverEntrypoint),
+				optimizeDeps: renderer.optimizeDeps && {
+					client: ownDeps(renderer.optimizeDeps.client),
+					server: ownDeps(renderer.optimizeDeps.server),
+				},
+				// Deduplicated packages are looked up from the site's root only.
+				dedupe: present(renderer.dedupe),
+			}),
+		});
+		// The Vite React plugin lists the same packages.
+		updateConfig({
+			vite: {
+				plugins: [{
+					name: 'hakushi:own-react',
+					config: {
+						order: 'post',
+						handler(config) {
+							if (config.optimizeDeps?.include) config.optimizeDeps.include = viaHakushi(config.optimizeDeps.include);
+							if (config.resolve?.dedupe) config.resolve.dedupe = present(config.resolve.dedupe);
+						},
+					},
+				}],
+			},
+		});
+		return result;
+	};
+	return integration;
+}
+
 function resolveUserSpecifier(specifier, root) {
 	if (specifier instanceof URL) return fileURLToPath(specifier);
 	if (specifier.startsWith('.') || specifier.startsWith('/')) {
@@ -435,7 +505,7 @@ function coreIntegration(options = {}) {
  * Markdown pipeline, and injects the package's routes.
  */
 export default function hakushi(options = {}) {
-	return [react(), coreIntegration(options)];
+	return [reactIntegration(), coreIntegration(options)];
 }
 
 export { DEFAULT_COLLECTIONS, DEFAULT_ABOUT, DEFAULT_SIDEBAR_LINKS, DEFAULT_HEADER_LINKS, DEFAULT_NOT_FOUND };
