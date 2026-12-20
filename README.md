@@ -6,8 +6,10 @@ Hakushi currently requires Astro 7.
 
 ## Install
 
+Hakushi isn't on the npm registry yet. Install it from GitHub, adding a [release](https://github.com/geksiong/hakushi-astro/releases) tag such as `#v1.2.3` to pin a version:
+
 ```sh
-npm install hakushi
+pnpm add github:geksiong/hakushi-astro
 ```
 
 Add the integration to `astro.config.mjs`:
@@ -31,7 +33,7 @@ import { createHakushiCollections } from 'hakushi/loaders';
 export const collections = createHakushiCollections();
 ```
 
-Add Markdown to any default directory: `src/content/docs`, `blog`, `research`, `specs`, `wiki`, or `portfolio`. At least `docs` must contain an article:
+Add Markdown to any default directory: `src/content/docs`, `blog`, `research`, `specs`, `wiki`, or `portfolio`. You can leave any of them empty:
 
 ```md
 ---
@@ -45,7 +47,7 @@ tags: [guide]
 Link to another note with [[another-note]].
 ```
 
-Run `npm run dev`. Hakushi creates a home page at `/`, a list of every article at `/articles`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`. Markdown files in `src/content/pages` become [standalone pages](#standalone-pages).
+Run `pnpm astro dev`. Hakushi creates a home page at `/`, a list of every article at `/articles`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`. Markdown files in `src/content/pages` become [standalone pages](#standalone-pages).
 
 ## Frontmatter and schema
 
@@ -592,15 +594,18 @@ It is off by default. The tag is only added to production builds (`astro build`)
 
 ## Package development and publishing
 
+This repository uses [pnpm](https://pnpm.io); don't commit a `package-lock.json`.
+
 ```sh
+pnpm install
 pnpm astro dev --background
 pnpm build
 pnpm --dir test/consumer build
-npm pack --dry-run
+pnpm pack --dry-run
 ```
 
 Manage the background server with `pnpm astro dev status`, `pnpm astro dev logs`, and `pnpm astro dev stop`.
 
-Before publishing, choose a unique npm name if `hakushi` is unavailable, update the README imports, set the intended version, and run `npm publish` (or `npm publish --access public` for a scoped public package).
+Before publishing, choose a unique npm name if `hakushi` is unavailable, update the README imports, set the intended version, and run `pnpm publish` (or `pnpm publish --access public` for a scoped public package).
 
 References: [Astro integrations](https://docs.astro.build/en/guides/integrations/), [routing](https://docs.astro.build/en/guides/routing/), [content collections](https://docs.astro.build/en/guides/content-collections/), and [styles](https://docs.astro.build/en/guides/styling/).
