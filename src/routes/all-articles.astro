@@ -1,0 +1,16 @@
+---
+import config from 'virtual:hakushi/config';
+import { getArticleIndex } from '../lib/articles';
+import { CollectionPage } from 'virtual:hakushi/components';
+
+const articles = await getArticleIndex();
+
+const collection = {
+	id: 'all',
+	name: 'All articles',
+	description: config.description,
+	iconName: 'Layers',
+} as any;
+---
+
+<CollectionPage collection={collection} articles={articles} />

@@ -68,7 +68,9 @@ export default function remarkMdLinks({ collections = [], root } = {}) {
 			}
 			if (!existsSync(target)) console.warn(`[hakushi] link to missing file ${url} in ${file.path}`);
 			const id = entryId(collection.dir, target);
-			node.url = `${collection.path}${id ? `/${id}` : ''}${match[2] ?? ''}`;
+			// pages/index.md is the home page.
+			const path = collection.path === '' && id === 'index' ? '/' : `${collection.path}${id ? `/${id}` : ''}`;
+			node.url = `${path}${match[2] ?? ''}`;
 		});
 	};
 }

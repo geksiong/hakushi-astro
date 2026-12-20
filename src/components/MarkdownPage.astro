@@ -2,6 +2,7 @@
 import config from 'virtual:hakushi/config';
 import { BaseLayout, Header, ReaderShell, PageView } from 'virtual:hakushi/components';
 import { render } from 'astro:content';
+import MarkdownScripts from './MarkdownScripts.astro';
 import { resolveEntryTitle } from '../lib/title';
 import { withResolvedWikilinks } from '../lib/wikilinks';
 
@@ -20,14 +21,4 @@ const title = `${resolveEntryTitle(entry)} · ${config.title}`;
 		<PageView entry={entry} Content={Content} headings={headings} />
 	</ReaderShell>
 </BaseLayout>
-
-<script>
-	import '../scripts/charts.tsx';
-	import '../scripts/abc.ts';
-	import '../scripts/abc2svg.ts';
-	import '../scripts/quizzes.ts';
-	import '../scripts/fretboards.ts';
-	import '../scripts/mermaid.ts';
-	import '../scripts/lightbox.ts';
-	import '../scripts/enhancements.js';
-</script>
+<MarkdownScripts />

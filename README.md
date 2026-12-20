@@ -45,7 +45,7 @@ tags: [guide]
 Link to another note with [[another-note]].
 ```
 
-Run `npm run dev`. Hakushi creates `/`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`. Markdown files in `src/content/pages` become [standalone pages](#standalone-pages).
+Run `npm run dev`. Hakushi creates a home page at `/`, a list of every article at `/articles`, `/about`, collection routes such as `/docs/getting-started`, short wikilink aliases, `/graph`, `/tags`, `/terms`, tag/category pages, and `/404`. Markdown files in `src/content/pages` become [standalone pages](#standalone-pages).
 
 ## Frontmatter and schema
 
@@ -137,9 +137,10 @@ sidebarLinks: [
 - All [Markdown features](#markdown-features) work. Link to a page with `[[contact]]` or a relative `.md` link.
 - `title`, `summary`, `mainImage`, `draft`, and `published` work as in articles. `category`, `tags`, `date`, `updated`, and `author` are accepted but not shown.
 - Pages are included in search; set `search: false` in a page's frontmatter to leave it out. They don't appear in collection listings, tags, the term index, backlinks, or the knowledge graph.
+- `index.md` is the introduction of the [home page](#home-page).
 - `about.md` replaces the built-in About page, including its collection overview.
 - A page wins over an article's short alias: with `pages/contact.md`, `/contact` and `[[contact]]` open the page, and an article `docs/contact.md` stays at `/docs/contact`.
-- A page can't use a path that belongs to a collection or a built-in route (`index`, `404`, `graph`, `tags`, `terms`, `categories/…`). It is skipped with a build warning. A file in your project's `src/pages` with the same path also takes precedence.
+- A page can't use a path that belongs to a collection or a built-in route (`404`, `articles`, `graph`, `tags`, `terms`, `categories/…`). It is skipped with a build warning. A file in your project's `src/pages` with the same path also takes precedence.
 
 Change the folder, pattern, publishing default, or schema in the loader. The top-level `schema` applies to articles only; extend `hakushiPageSchema` for pages:
 
@@ -150,6 +151,21 @@ export const collections = createHakushiCollections({
 ```
 
 To turn pages off, set `pages: false` there and `routes: { pages: false }` in the integration. If you configure a collection with the ID `pages`, it stays an ordinary collection and standalone pages are off.
+
+## Home page
+
+`/` is a landing page without sidebars: an introduction in larger type, then the collections and the six latest dated articles. Write the introduction in `src/content/pages/index.md`:
+
+```md
+---
+title: Acme Knowledge Base
+summary: Everything the engineering team has written down.
+---
+
+New here? Start with [[getting-started]].
+```
+
+`title` is the large heading, `summary` the line below it, and `mainImage` an optional picture; the body supports all [Markdown features](#markdown-features). Without the file (or while it is a draft), the site's `title` and `description` are shown. To change the rest of the page, override the `HomePage` component.
 
 ## Configuration
 
@@ -382,6 +398,7 @@ hakushi({
   components: {
     Header: './src/components/DocsHeader.astro',
     ArticleView: './src/components/ArticleView.astro',
+    HomePage: './src/components/Home.astro',
     AboutPage: './src/components/About.astro',
     PageView: './src/components/PageView.astro',
     CollectionPage: './src/components/CollectionPage.astro',
@@ -392,8 +409,9 @@ hakushi({
 | Component | Contract |
 | --- | --- |
 | `BaseLayout` | `title?`, `description?`, default slot |
-| `Header` | `view?: 'reader' \| 'graph'` |
+| `Header` | `view?: 'reader' \| 'graph' \| 'home'` (`home` has no sidebars) |
 | `ArticlePage` | `entry` |
+| `HomePage` | `collections`, `articles`, `entry?`, `Content?` (from `pages/index.md`) |
 | `AboutPage` | `about` (`title`, `description`, `content`), `collections`, `articleCount` |
 | `PageView` | `entry`, `Content`, `headings` (standalone Markdown pages) |
 | `ReaderShell` | `entry?`, `currentCollection?`, `headings?`, `subgraph?`, `isGraphPage?`, `isAboutPage?`, default slot |
@@ -421,7 +439,9 @@ Disable any injected route that the consuming site supplies itself:
 hakushi({ routes: { home: false, collections: false, notFound: false } })
 ```
 
-Keys are `home`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, `pages`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
+Keys are `home`, `allArticles`, `articles`, `collections`, `aliases`, `graph`, `tags`, `terms`, `categories`, `about`, `pages`, and `notFound`. Disabling `home`, for example, lets the project keep `src/pages/index.astro`.
+
+`allArticles` is the full list at `/articles`, linked from the sidebar; it is left out if you configure a collection with the ID `articles`, which keeps that path.
 
 Aliases are small pages that redirect a short URL such as `/getting-started` to the article's full URL, `/docs/getting-started`. Wikilinks don't depend on them; they keep hand-typed and older short links working. The full-text search index is always served at `/search-index.json` and is downloaded when a visitor first opens search.
 

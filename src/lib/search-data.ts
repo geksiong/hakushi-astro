@@ -1,7 +1,8 @@
 import { getCollection } from 'astro:content';
+import config from 'virtual:hakushi/config';
 import { COLLECTIONS } from './collections';
 import { calculateReadingTime, type ArticleMeta } from './articles';
-import { getPages } from './pages';
+import { getHomeEntry, getPages } from './pages';
 import { resolveEntryTitle } from './title';
 
 export type ArticleCollectionId = string;
@@ -19,10 +20,12 @@ export function getSearchDocs(): Promise<SearchDoc[]> {
 		const groups = await Promise.all(
 			COLLECTION_IDS.map((id) => (getCollection as any)(id, ({ data }: any) => !data.draft))
 		);
-		const pages = (await getPages()).filter(({ data }) => data.search !== false);
+		const home = await getHomeEntry();
+		const pages = [...(home ? [home] : []), ...(await getPages())].filter(({ data }) => data.search !== false);
 		const toDoc = (entry: any, url: string, collection: string): SearchDoc => {
 			const body = (entry.body ?? '').toLowerCase();
-			const title = resolveEntryTitle(entry);
+			// The home page falls back to the site title, as it does when rendered.
+			const title = resolveEntryTitle(entry === home ? { ...entry, id: config.title } : entry);
 			return {
 				slug: entry.id,
 				url,
@@ -48,7 +51,7 @@ export function getSearchDocs(): Promise<SearchDoc[]> {
 		};
 		return [
 			...groups.flat().map((entry) => toDoc(entry, `/${entry.collection}/${entry.id}`, entry.collection)),
-			...pages.map((page) => toDoc(page, `/${page.id}`, 'page')),
+			...pages.map((page) => toDoc(page, page === home ? '/' : `/${page.id}`, 'page')),
 		];
 	})();
 	return cache;

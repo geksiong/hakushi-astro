@@ -1,16 +1,6 @@
 ---
-import config from 'virtual:hakushi/config';
-import { getArticleIndex } from '../lib/articles';
-import CollectionPage from '../components/CollectionPage.astro';
-
-const articles = await getArticleIndex();
-
-const collection = {
-	id: 'all',
-	name: 'All articles',
-	description: config.description,
-	iconName: 'Layers',
-} as any;
+// The fixture disables the injected home route, so mount the package page here.
+import HomePage from '../routes/index.astro';
 ---
 
-<CollectionPage collection={collection} articles={articles} />
+<HomePage />

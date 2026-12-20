@@ -38,6 +38,7 @@ const defaultComponents = {
 	BaseLayout: new URL('./src/layouts/BaseLayout.astro', import.meta.url),
 	Header: new URL('./src/components/Header.astro', import.meta.url),
 	ArticlePage: new URL('./src/components/ArticlePage.astro', import.meta.url),
+	HomePage: new URL('./src/components/HomePage.astro', import.meta.url),
 	AboutPage: new URL('./src/components/AboutPage.astro', import.meta.url),
 	ReaderShell: new URL('./src/layouts/ReaderShell.astro', import.meta.url),
 	PageView: new URL('./src/components/PageView.astro', import.meta.url),
@@ -368,10 +369,12 @@ function allowLoaderContent(root) {
 
 function coreIntegration(options = {}) {
 	const config = normalizeOptions(options);
-	const routes = { home: true, articles: true, collections: true, aliases: true, graph: true, tags: true, terms: true, categories: true, about: true, pages: true, notFound: true, ...options.routes };
+	const routes = { home: true, allArticles: true, articles: true, collections: true, aliases: true, graph: true, tags: true, terms: true, categories: true, about: true, pages: true, notFound: true, ...options.routes };
 	// A site's own collection called `pages` stays an ordinary collection.
 	config.pages = Boolean(routes.pages) && !config.collections.some(({ id }) => id === 'pages');
 	config.aboutRoute = Boolean(routes.about);
+	// A site's own collection called `articles` keeps `/articles`.
+	config.allArticlesRoute = Boolean(routes.allArticles) && !config.collections.some(({ id }) => id.toLowerCase() === 'articles');
 	const themeScriptHash = createHash('sha256').update(createThemeInitScript(config.theme)).digest('hex').slice(0, 8);
 	return {
 		name: 'hakushi',
@@ -380,6 +383,7 @@ function coreIntegration(options = {}) {
 				resolveHeaderLinkIcons(config.headerLinks, astroConfig.root);
 				const add = (enabled, pattern, file) => enabled && injectRoute({ pattern, entrypoint: new URL(file, import.meta.url) });
 				add(routes.home, '/', './src/routes/index.astro');
+				add(config.allArticlesRoute, '/articles', './src/routes/all-articles.astro');
 				add(routes.about, '/about', './src/routes/about.astro');
 				add(routes.articles, '/[collection]/[...slug]', './src/routes/article.astro');
 				add(routes.collections, '/[collection]', './src/routes/collection.astro');

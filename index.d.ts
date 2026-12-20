@@ -238,8 +238,8 @@ export interface HakushiOptions {
 	notFound?: HakushiNotFound;
 	theme?: HakushiThemeOptions;
 	customCss?: (string | URL)[];
-	components?: Partial<Record<'BaseLayout' | 'Header' | 'ArticlePage' | 'AboutPage' | 'PageView' | 'ReaderShell' | 'ArticleView' | 'CollectionPage' | 'Footer', string | URL>>;
-	routes?: Partial<Record<'home' | 'articles' | 'collections' | 'aliases' | 'graph' | 'tags' | 'terms' | 'categories' | 'about' | 'pages' | 'notFound', boolean>>;
+	components?: Partial<Record<'BaseLayout' | 'Header' | 'ArticlePage' | 'HomePage' | 'AboutPage' | 'PageView' | 'ReaderShell' | 'ArticleView' | 'CollectionPage' | 'Footer', string | URL>>;
+	routes?: Partial<Record<'home' | 'allArticles' | 'articles' | 'collections' | 'aliases' | 'graph' | 'tags' | 'terms' | 'categories' | 'about' | 'pages' | 'notFound', boolean>>;
 	/** Mermaid diagram themes and configuration. */
 	mermaid?: HakushiMermaidOptions;
 	/** ABC score playback. */
@@ -277,6 +277,8 @@ export interface HakushiResolvedConfig {
 	pages: boolean;
 	/** Whether Hakushi provides `/about`. */
 	aboutRoute: boolean;
+	/** Whether Hakushi lists every article at `/articles`. */
+	allArticlesRoute: boolean;
 	/** URL of the theme script, which `<head>` must load without `async` or `defer` so the page never flashes the wrong theme. */
 	themeScript: string;
 	sidebarLinks: HakushiResolvedSidebarLink[];
@@ -318,6 +320,7 @@ declare module 'virtual:hakushi/components' {
 	export const BaseLayout: any;
 	export const Header: any;
 	export const ArticlePage: any;
+	export const HomePage: any;
 	export const AboutPage: any;
 	export const PageView: any;
 	export const ReaderShell: any;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, X, LayoutGrid, List } from 'lucide-react';
+import config from 'virtual:hakushi/config';
 import type { ArticleMeta } from '../lib/articles';
 import type { CollectionConfig } from '../lib/collections';
 import ArticleBadge from './ArticleBadge';
@@ -236,8 +237,8 @@ export default function CollectionBrowser({
 		<div className="collection-browser-container space-y-8 animate-in fade-in">
 			{/* Collection Header */}
 			<header className="space-y-2">
-				{!isAll && (
-					<a href="/" className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">
+				{!isAll && config.allArticlesRoute && (
+					<a href="/articles" className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">
 						All articles
 					</a>
 				)}

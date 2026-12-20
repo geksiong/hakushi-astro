@@ -11,6 +11,7 @@ import {
 	Home,
 	Info,
 	Layers,
+	Library,
 	Link as LinkIcon,
 	Mail,
 	MessageCircle,
@@ -22,6 +23,7 @@ import {
 	ListTree,
 	type LucideIcon,
 } from 'lucide-react';
+import config from 'virtual:hakushi/config';
 import { getNavArticles, type NavArticle } from '../lib/nav-articles';
 import type { CollectionConfig } from '../lib/collections';
 import type { SidebarLink } from '../lib/sidebar';
@@ -142,6 +144,8 @@ export default function SidebarContent({
 	const isAboutPage = aboutPageProp || currentPath === '/about';
 	const isTagsPage = currentPath === '/tags' || currentPath.startsWith('/tags/');
 	const isTermsPage = currentPath === '/terms';
+	// CollectionPage passes `all`, so SSR shows the final state.
+	const isAllArticlesPage = selectedCollectionId === 'all' || currentPath === '/articles';
 	// Any non-collection, non-graph internal link also deselects collections.
 	const noCollectionSelected =
 		isGraphPage ||
@@ -175,6 +179,18 @@ export default function SidebarContent({
 	return (
 		<>
 			<nav aria-label="Collections" className="flex-1 min-h-0 overflow-y-auto p-3 space-y-0.5">
+				{config.allArticlesRoute && (
+					<a
+						href="/articles"
+						onClick={() => onNavigate?.()}
+						aria-current={isAllArticlesPage ? 'page' : undefined}
+						title="Browse every article"
+						className={`${ROW} gap-2 py-1.5 pr-2 pl-[1.625rem] ${isAllArticlesPage ? ACTIVE : `${IDLE} text-[var(--text-main)]`}`}
+					>
+						<Library className={ICON} />
+						All articles
+					</a>
+				)}
 				{collections.map((col) => {
 					// Newest first, undated last: the collection page's default order.
 					const items = articles

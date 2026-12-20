@@ -1,16 +1,23 @@
 ---
 import config from 'virtual:hakushi/config';
+import { render } from 'astro:content';
+import { BaseLayout, Header, HomePage } from 'virtual:hakushi/components';
+import MarkdownScripts from '../components/MarkdownScripts.astro';
 import { getArticleIndex } from '../lib/articles';
-import { CollectionPage } from 'virtual:hakushi/components';
+import { COLLECTIONS } from '../lib/collections';
+import { getHomeEntry } from '../lib/pages';
+import { withResolvedWikilinks } from '../lib/wikilinks';
 
 const articles = await getArticleIndex();
-
-const collection = {
-	id: 'all',
-	name: 'All articles',
-	description: config.description,
-	iconName: 'Layers',
-} as any;
+// src/content/pages/index.md replaces the site title and description.
+const entry = await getHomeEntry();
+const Content = entry && (await render(await withResolvedWikilinks(entry))).Content;
 ---
 
-<CollectionPage collection={collection} articles={articles} />
+<BaseLayout description={entry?.data.summary ?? config.description}>
+	<Header view="home" />
+	<main class="flex-1 w-full pb-16">
+		<HomePage collections={COLLECTIONS} articles={articles} entry={entry} Content={Content} />
+	</main>
+	{entry && <MarkdownScripts />}
+</BaseLayout>

@@ -22,10 +22,7 @@ export default function MobileNav({ collections, links = [] }: MobileNavProps) {
 
 	useEffect(() => {
 		const cleanPath = decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '');
-		if (cleanPath === '') {
-			setSelectedCollectionId('all');
-			return;
-		}
+		if (cleanPath === '') return;
 		// Articles live at /<collection>/<id>; anything else (a short alias
 		// such as /<id>) is matched against article ids as-is.
 		const [firstSegment, ...rest] = cleanPath.split('/');

@@ -1,0 +1,85 @@
+---
+import config from 'virtual:hakushi/config';
+import { ArrowRight } from '@lucide/astro';
+import ArticleBadge from './ArticleBadge';
+import { formatDate } from '../lib/dates';
+import { mainImageSrc } from '../lib/main-image';
+import { extractFirstH1 } from '../lib/title';
+import type { ArticleMeta } from '../lib/articles';
+import type { CollectionConfig } from '../lib/collections';
+
+export interface Props {
+	collections: CollectionConfig[];
+	articles: ArticleMeta[];
+	/** `src/content/pages/index.md`, when the site has one. */
+	entry?: any;
+	/** Rendered body of `entry`. */
+	Content?: any;
+}
+
+const LATEST_COUNT = 6;
+
+const { collections, articles, entry, Content } = Astro.props;
+const title = entry?.data.title?.trim() || extractFirstH1(entry?.body ?? '') || config.title;
+const summary = entry ? entry.data.summary : config.description;
+const mainImage = entry && !entry.data.__hakushiAutoMainImage ? await mainImageSrc(entry.data.mainImage) : undefined;
+// Undated articles can't be ranked by recency, so they are left out.
+const latest = articles
+	.filter(({ date }) => date)
+	.sort((a, b) => b.date!.localeCompare(a.date!))
+	.slice(0, LATEST_COUNT);
+const collectionNames = new Map(collections.map(({ id, name }) => [id, name]));
+const countLabel = (count: number) => `${count} ${count === 1 ? 'article' : 'articles'}`;
+const countIn = (id: string) => articles.filter(({ collection }) => collection === id).length;
+---
+
+<div class="collection-browser-container space-y-12">
+	<header class="landing-intro space-y-5 max-w-3xl pt-4 sm:pt-10">
+		<h1 class="font-extrabold tracking-tight text-[var(--text-main)] font-heading">{title}</h1>
+		{summary && <p class="landing-summary text-[var(--text-muted)]">{summary}</p>}
+		{mainImage && (
+			<figure class="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]">
+				<img src={mainImage} alt="" data-lightbox class="block w-full max-h-[36rem] object-contain" />
+			</figure>
+		)}
+		{Content && <div class="md-body max-w-none"><Content /></div>}
+	</header>
+
+	<section aria-labelledby="home-collections" class="space-y-4">
+		<h2 id="home-collections" class="text-lg font-semibold text-[var(--text-main)] font-heading">Collections</h2>
+		<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+			{collections.map((collection) => (
+				<a
+					href={`/${collection.id}`}
+					class="group flex flex-col p-4 rounded-lg border border-[var(--border)] hover:bg-[var(--bg-surface)] transition-colors"
+				>
+					<h3 class="font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors font-heading">{collection.name}</h3>
+					{collection.description && <p class="mt-1 text-sm text-[var(--text-muted)] line-clamp-2">{collection.description}</p>}
+					<p class="mt-auto pt-3 text-xs text-[var(--text-muted)]">{countLabel(countIn(collection.id))}</p>
+				</a>
+			))}
+		</div>
+	</section>
+
+	{latest.length > 0 && (
+		<section aria-labelledby="home-latest" class="space-y-4">
+			<h2 id="home-latest" class="text-lg font-semibold text-[var(--text-main)] font-heading">Latest articles</h2>
+			<div class="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+				{latest.map((article) => (
+					<a href={article.url} class="group block py-4">
+						<h3 class="font-semibold text-[var(--text-main)] group-hover:text-[var(--primary)] transition-colors font-heading">{article.title}</h3>
+						{article.summary && <p class="mt-1 text-sm text-[var(--text-muted)] line-clamp-2">{article.summary}</p>}
+						<p class="mt-2 text-xs text-[var(--text-muted)]">{collectionNames.get(article.collection) ?? article.collection} · {formatDate(article.date)}<ArticleBadge client:load date={article.date} updated={article.updated} /></p>
+					</a>
+				))}
+			</div>
+		</section>
+	)}
+
+	{config.allArticlesRoute && (
+		<a href="/articles" class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--primary)] hover:underline">
+			Browse all articles
+			<ArrowRight class="w-4 h-4" />
+		</a>
+	)}
+</div>
