@@ -185,7 +185,7 @@ export default function SidebarContent({
 						onClick={() => onNavigate?.()}
 						aria-current={isAllArticlesPage ? 'page' : undefined}
 						title="Browse every article"
-						className={`${ROW} gap-2 py-1.5 pr-2 pl-[1.625rem] ${isAllArticlesPage ? ACTIVE : `${IDLE} text-[var(--text-main)]`}`}
+						className={`${ROW} gap-2 py-1.5 pr-2 pl-[1.625rem] ${isAllArticlesPage ? ACTIVE : 'text-[var(--text-main)] hover:bg-[var(--border)]/40'}`}
 					>
 						<Library className={ICON} />
 						All articles

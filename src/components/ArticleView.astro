@@ -35,15 +35,15 @@ const showUpdated = updated && (!day || updated > day);
 <article class="article-container space-y-6">
 	<!-- Breadcrumb Path -->
 	<div class="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-		<a href={`/${entry.collection}`} class="capitalize hover:text-[var(--primary)] transition-colors">{colName}</a>
-		<ChevronRight class="w-3.5 h-3.5" />
+		<a href={`/${entry.collection}`} class="shrink-0 whitespace-nowrap capitalize hover:text-[var(--primary)] transition-colors">{colName}</a>
+		<ChevronRight class="shrink-0 w-3.5 h-3.5" />
 		{
 			data.category && (
 				<>
-					<a href={`/categories/${taxonomySlug(data.category)}`} class="hover:text-[var(--primary)] transition-colors">
+					<a href={`/categories/${taxonomySlug(data.category)}`} class="truncate hover:text-[var(--primary)] transition-colors">
 						{data.category}
 					</a>
-					<ChevronRight class="w-3.5 h-3.5" />
+					<ChevronRight class="shrink-0 w-3.5 h-3.5" />
 				</>
 			)
 		}
